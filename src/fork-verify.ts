@@ -10,7 +10,15 @@ const env = {
   LANG: "C",
   NO_COLOR: "1",
 };
-const modules = ["en-US", "es", "fr"].map(
+const examplesByLocale = {
+  "en-US": "nd",
+  es: "º",
+  fr: "ème",
+  de: ".",
+  it: "º",
+};
+const locales = Object.keys(examplesByLocale);
+const modules = locales.map(
   (locale) => "src/locale/" + locale + "/_lib/match/index.ts",
 );
 function invoke(
@@ -90,7 +98,7 @@ export function verifyCore(cwd: string, dir: string, end: number) {
       `
  import assert from "node:assert/strict";
  const out=[];
- for(const [locale,suffix] of [["en-US","nd"],["es","º"],["fr","ème"]]){
+ for(const [locale,suffix] of ${JSON.stringify(Object.entries(examplesByLocale))}){
   const {match}=await import("./src/locale/"+locale+"/_lib/match/index.ts");
   for(const input of ["","x","-1","0","003","002"+suffix+" day","999999999","12.5","42 rest","３","00123abc"]){
     const result=match.ordinalNumber(input);
@@ -114,7 +122,9 @@ export function verifyCore(cwd: string, dir: string, end: number) {
       "--maxWorkers=2",
       "--coverage.enabled",
       "--coverage.provider=v8",
-      "--coverage.include=src/locale/{es,fr,en-US}/_lib/match/index.ts",
+      "--coverage.include=src/locale/{" +
+        locales.join(",") +
+        "}/_lib/match/index.ts",
       "--coverage.reporter=json-summary",
       "--coverage.reportsDirectory=" + coverage,
       "--reporter=json",
@@ -151,6 +161,7 @@ export function verifyCore(cwd: string, dir: string, end: number) {
     outcomes,
     scores,
     examples,
+    cases: JSON.parse(examples).length as number,
     passed: suite.numPassedTests as number,
     pending: suite.numPendingTests as number,
   };

@@ -156,7 +156,7 @@ Open runs/night-<id>/morning.html for the live report. The private folder also h
 
 ## Phase 3A fork pilot
 
-Run the fixer separately from the read-only monitor. It targets the AkshatG130501/date-fns fork at the revision pinned in src/fork-policy.ts. It handles only the S7773 global parseInt finding in the en-US, es and fr ordinal matchers. A changed main revision or stale analysis stops the pilot.
+Run the fixer separately from the read-only monitor. It targets the AkshatG130501/date-fns fork at the revision pinned in src/fork-policy.ts. It handles only the S7773 global parseInt finding in the en-US, es, fr, de and it ordinal matchers. A changed main revision or stale analysis stops the pilot.
 
 Use Node 24, Git, a configured Tirion CLI, the crew dependencies and a clean sibling checkout cloned from https://github.com/AkshatG130501/date-fns.git. Run from the crew directory. Installation disables lifecycle scripts. Verification executes the pinned fork's tests locally, so review the revision before running it.
 
@@ -167,9 +167,9 @@ npm install --prefix "$PILOT/env" --ignore-scripts pnpm@11.29.1
 npm run fork:fix
 ```
 
-Omega plans the tasks. Tirion proposes one line in each isolated checkout. The verifier compares the core suite, scoped TypeScript checks, coverage and 33 parsing cases against main. A separate Tirion review must approve the edit before the runner saves a local branch. Temporary checkouts are removed after each attempt.
+Omega plans the tasks. Tirion proposes one line in each isolated checkout. The verifier compares the core suite, scoped TypeScript checks, coverage and 55 parsing cases against main. A separate Tirion review must approve the edit before the runner saves a local branch. Temporary checkouts are removed after each attempt.
 
-Watch activity with `tail -f runs/fork-pilot/*/activity.jsonl`. Each issue directory holds the proposal, test evidence, review and commit receipt. Keep these private. The default fork-limits.json allows three tasks, six model requests per revision and a 15-minute execution budget per invocation. Two recorded candidate failures pause further attempts for diagnosis. Retries reuse saved proposals and reviews. Request limits do not guarantee a dollar ceiling.
+Watch activity with `tail -f runs/fork-pilot/*/activity.jsonl`. Each issue directory holds the proposal, test evidence, review and commit receipt. Keep these private. The default fork-limits.json allows three tasks for the standalone pilot, ten model requests per revision and a 15-minute execution budget per invocation. Two recorded candidate failures pause further attempts for diagnosis. Retries reuse saved proposals and reviews. Request limits do not guarantee a dollar ceiling.
 
 After reviewing the branches, use `npm run fork:publish -- --draft` with GitHub CLI authenticated as AkshatG130501. The publisher checks live findings, the fork identity, base revision, receipts and exact diffs. It opens or reuses matching drafts on the fork only. It never merges. A draft receipt leaves the remote quality gate unverified.
 
@@ -180,3 +180,22 @@ Run `npm run dashboard` from the crew directory and open http://127.0.0.1:4173. 
 The browser reads a local snapshot every five seconds. The sync indicator describes that connection. Monitor status is inferred from the latest shift checkpoint and schedule. A missing update more than one minute past the expected check is marked stale. File counts deduplicate paths at the current revision. Gate results and open findings come from the latest completed cycle.
 
 Use Activity log to filter by agent and open individual events. The feed combines the newest overnight shift with the pinned fork pilot, which runs separately. Pull requests shows saved verification and publication receipts. Follow the links to GitHub for current review status and SonarQube for findings. The server binds only to loopback and does not call a model, poll external APIs or modify runs.
+
+## Phase 4A autonomous fork worker
+
+Use Node 24 and the Phase 3A checkout and dependency setup above. Sign in to GitHub CLI as the fork owner and configure Tirion. Keep an overnight monitor running in a separate terminal. After its first successful cycle, substitute its run ID for `shift-01` below.
+
+```sh
+# Preview the queue. Reads SonarQube and GitHub and saves local events only.
+npm run fork:auto -- shift-01
+# Run a single pass with permission to create drafts on the fork.
+npm run fork:auto -- shift-01 --draft
+# Alternatively watch for new completed cycles within the same time budget.
+npm run fork:auto -- shift-01 --draft --watch
+```
+
+The worker consumes the monitor’s full open-finding list. Its file metrics batch is independent. A checkpoint must be successful, for the pinned revision, and at most one poll interval plus one minute old. The worker refreshes SonarQube and checks the checkout and remote main before work and again before publishing. Omega triages and plans. For each selected task the worker runs the isolated Tirion fix, compares the five locale modules against the clean baseline, asks a separate Tirion session for approval, then publishes a draft before taking the next task.
+
+Only reviewed ordinal parseInt calls qualify. Existing publication receipts exclude those files from later passes. The worker reserves at most two autonomous issue keys per revision. The ten model requests are shared across fork runs, including the six used in the initial pilot. Preview spends none. The watch loop stops at the task or request limit, the monitor deadline, or the configured 15-minute budget. It does not run for the full overnight shift. A failed check stops the pass. Remote quality remains unverified until a matching analysis is available. Humans retain merge control.
+
+Keep the private runs directory across invocations. The lock file in the revision directory prevents overlapping automatic workers. After a hard interruption, confirm its recorded process has stopped before clearing a stale lock. Avoid running the standalone fixer or publisher concurrently. The activity dashboard reads the same event log and publication receipts.

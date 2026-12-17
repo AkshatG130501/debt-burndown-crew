@@ -2,7 +2,7 @@ import type { Issue } from "./triage.js";
 
 const MESSAGE = "Prefer `Number.parseInt` over `parseInt`.";
 const FILE_PATTERN =
-  /^pkgs\/core\/src\/locale\/(en-US|es|fr)\/_lib\/match\/index\.ts$/;
+  /^pkgs\/core\/src\/locale\/(en-US|es|fr|de|it)\/_lib\/match\/index\.ts$/;
 const KEY_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 const ALLOWED_LINES = new Set([
@@ -83,10 +83,10 @@ export const revision = "a9739fb3e5384a810e90d7376446f6d84ecc5029";
 export const forkUrl = "https://github.com/" + forkRepo + ".git";
 
 export function parseLimits(input: unknown) {
-  const max = { tasks: 3, modelCalls: 6, minutes: 30, failures: 2 };
+  const max = { tasks: 3, modelCalls: 10, minutes: 30, failures: 2 };
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw Error("Expected limits object");
-  const limits = { ...max, minutes: 15 };
+  const limits = { ...max, minutes: 15, modelCalls: 6 };
   for (const [name, value] of Object.entries(input)) {
     const key = name as keyof typeof max;
     if (

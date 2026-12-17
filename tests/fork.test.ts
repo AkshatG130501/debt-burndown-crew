@@ -71,7 +71,7 @@ test("fork budget rejects excessive tasks, model calls, invalid durations and un
   for (const value of [
     { tasks: 4 },
     { minutes: 0 },
-    { modelCalls: 7 },
+    { modelCalls: 11 },
     { modelCalls: -1 },
     { tasks: 2.5 },
     { merge: true },
@@ -85,6 +85,7 @@ test("a missing test, lower coverage or changed behavior blocks the candidate", 
     outcomes: ["a", "b"],
     scores: [90, 100],
     examples: "ok",
+    cases: 1,
     passed: 2,
     pending: 0,
   };

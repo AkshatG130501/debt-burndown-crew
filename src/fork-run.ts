@@ -100,7 +100,7 @@ function reserve(deadline: number, prompt: string) {
   throw Error("Model request budget exhausted");
 }
 
-function buildCandidate(
+export function buildCandidate(
   issue: Issue,
   before: ReturnType<typeof verifyCore>,
   end: number,
@@ -147,7 +147,9 @@ function buildCandidate(
       after.passed +
         " passed; " +
         after.pending +
-        " pending; coverage preserved; 33 matching cases",
+        " pending; coverage preserved; " +
+        after.cases +
+        " matching cases",
     );
     log("critic", "working", "Separate Tirion review");
     const verdict = once(path, "critic.txt", () =>
@@ -180,6 +182,7 @@ function buildCandidate(
       passed: after.passed,
       pending: after.pending,
       scores: after.scores,
+      cases: after.cases,
       verdict,
     };
     writeFileSync(join(path, "verified.json"), JSON.stringify(result, null, 2));

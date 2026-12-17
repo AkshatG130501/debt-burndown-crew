@@ -81,6 +81,15 @@ function hero(s) {
 const agentName = (a) => a.charAt(0).toUpperCase() + a.slice(1);
 function eventText(e) {
   const d = data.drafts.find((x) => x.key === e.issueId);
+  if (e.agent === "verifier" && e.status === "passed" && d?.cases)
+    return (
+      num(d.passed) +
+      " passed · " +
+      num(d.pending) +
+      " pending · " +
+      num(d.cases) +
+      " matching cases"
+    );
   if (e.agent === "publisher" && d?.number)
     return (
       "Opened draft PR #" + d.number + " · " + d.locale + " ordinal matching"
@@ -160,13 +169,13 @@ document.querySelector("main").onclick = (ev) => {
       data.drafts.find((x) => x.key === e?.issueId);
   $("detail").innerHTML =
     (e
-      ? `<h2>${esc(agentName(e.agent))} · ${esc(e.status)}</h2><small>${new Date(e.timestamp).toLocaleString()}</small><p>${esc(e.message)}</p>`
+      ? `<h2>${esc(agentName(e.agent))} · ${esc(e.status)}</h2><small>${new Date(e.timestamp).toLocaleString()}</small><p>${esc(e.agent === "verifier" ? eventText(e) : e.message)}</p>`
       : "") +
     (e?.agent === "monitor" && data.shift
-      ? `<p>Current shift · ${esc(data.shift.id)}<br>${num(data.shift.reads)} of ${num(data.shift.limit)} network reads used</p><p>Omega checks SonarQube findings, file metrics and quality gates on this Mac. The monitor cannot edit files or open PRs. Tirion runs separately when the fork fixer is started.</p>`
+      ? `<p>Current shift · ${esc(data.shift.id)}<br>${num(data.shift.reads)} of ${num(data.shift.limit)} network reads used</p><p>Omega checks SonarQube findings, file metrics and quality gates on this Mac. The monitor cannot edit files or open PRs. The autonomous worker reads completed cycles and runs Tirion separately.</p>`
       : "") +
     (d
-      ? `<h2>${esc(d.locale)} ordinal matching</h2><p>${esc(d.rule)} · Replace parseInt with Number.parseInt</p><p>${esc(d.file)}#L${num(d.line)}</p><p>${num(d.passed)} tests passed · ${num(d.pending)} pending<br>Tirion review approved · ${esc(d.sha.slice(0, 7))}<br>PR quality gate unverified</p>${d.number ? `<a target="_blank" rel="noreferrer" href="https://github.com/${data.repo}/pull/${d.number}">View PR #${d.number} on GitHub ↗</a>` : ""}<a target="_blank" rel="noreferrer" href="https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=${encodeURIComponent(d.key)}">View SonarQube finding ↗</a>`
+      ? `<h2>${esc(d.locale)} ordinal matching</h2><p>${esc(d.rule)} · Replace parseInt with Number.parseInt</p><p>${esc(d.file)}#L${num(d.line)}</p><p>${num(d.passed)} tests passed · ${num(d.pending)} pending<br>${d.cases ? num(d.cases) + " parsing cases matched<br>" : ""}Tirion review approved · ${esc(d.sha.slice(0, 7))}<br>PR quality gate unverified</p>${d.number ? `<a target="_blank" rel="noreferrer" href="https://github.com/${data.repo}/pull/${d.number}">View PR #${d.number} on GitHub ↗</a>` : ""}<a target="_blank" rel="noreferrer" href="https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=${encodeURIComponent(d.key)}">View SonarQube finding ↗</a>`
       : "");
   dialog.showModal();
 };

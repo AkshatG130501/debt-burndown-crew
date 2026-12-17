@@ -116,6 +116,7 @@ export function snapshot(root = "runs") {
           sha: info.sha,
           passed: info.passed,
           pending: info.pending,
+          cases: info.cases,
         },
       ];
     })

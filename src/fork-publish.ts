@@ -8,15 +8,7 @@ import {
   forkUrl,
   revision,
 } from "./fork-policy.js";
-import {
-  approvedTree,
-  dir,
-  root,
-  limits,
-  event,
-  ensureBase,
-  liveIssues,
-} from "./fork-run.js";
+import { approvedTree, dir, root, event } from "./fork-run.js";
 import type { Issue } from "./triage.js";
 import { git } from "./playground.js";
 
@@ -29,7 +21,7 @@ function api(path: string, ...flags: string[]) {
 }
 const endpoint = "repos/" + forkRepo;
 const local = (name: string) => readFileSync(join(dir, name), "utf8");
-function verifyReceipt(issue: Issue) {
+export function verifyReceipt(issue: Issue) {
   const result = JSON.parse(local(issue.key + "/verified.json"));
   const branch = branchFor(issue);
   const sha = git(root, "rev-parse", "refs/heads/" + branch);
@@ -53,19 +45,21 @@ function verifyReceipt(issue: Issue) {
       encoding: "utf8",
     });
   approvedTree(issue, show(revision), show(sha));
-  return { branch, sha, passed: result.passed, pending: result.pending };
+  return {
+    branch,
+    sha,
+    passed: result.passed,
+    pending: result.pending,
+    cases: result.cases ?? 33,
+  };
 }
-function publish(issue: Issue) {
+export function publish(issue: Issue, deadline = Infinity) {
   const locale = forkLocale(issue);
-  const { branch, sha, passed, pending } = verifyReceipt(issue);
-  const owner = forkRepo.split("/")[0];
+  const { branch, sha, passed, pending, cases } = verifyReceipt(issue);
+
   if (api(endpoint + "/commits/main").sha !== revision)
     throw Error("Fork main advanced");
-  const prs = api(
-    endpoint +
-      "/pulls?state=all&head=" +
-      encodeURIComponent(owner + ":" + branch),
-  );
+  const prs = existing(issue);
   if (prs.length > 1) throw Error("Ambiguous prior pull requests");
   let pr = prs[0];
   if (!pr) {
@@ -73,6 +67,7 @@ function publish(issue: Issue) {
     const remote = git(root, "ls-remote", forkUrl, ref);
     if (remote && remote.split(/\s/)[0] !== sha)
       throw Error("Remote branch collision");
+    if (Date.now() >= deadline) throw Error("Publication deadline");
     if (!remote)
       git(
         root,
@@ -105,9 +100,16 @@ function publish(issue: Issue) {
         passed +
         " passed, " +
         pending +
-        " pending, zero failures. The three locale modules passed strict type checks and the coverage comparison. All 33 direct ordinal parsing cases matched the baseline.",
+        " pending, zero failures. The tested locale modules passed strict type checks and the coverage comparison. All " +
+        cases +
+        " direct ordinal parsing cases matched the baseline.",
       "Draft for review in the fork only. SonarQube has not confirmed resolution on this candidate. No automatic merge.",
     ].join("\n\n");
+    if (
+      Date.now() >= deadline ||
+      api(endpoint + "/commits/main").sha !== revision
+    )
+      throw Error("Deadline or base changed before draft");
     pr = api(
       endpoint + "/pulls",
       "--method",
@@ -147,26 +149,18 @@ function publish(issue: Issue) {
   event("publisher", "draft", pr.html_url, issue.key);
 }
 
-if (process.argv[2] !== "--draft" || process.argv.length !== 3)
-  throw Error("Explicit --draft required");
-if (
-  api("user").login !== forkRepo.split("/")[0] ||
-  api(endpoint).parent?.full_name !== "date-fns/date-fns"
-)
-  throw Error("Wrong account or repository");
-ensureBase();
-const current = await liveIssues();
-const tasks = JSON.parse(local("omega/report.json")).tasks as {
-  issue: Issue;
-}[];
-if (!tasks.length || tasks.length > limits.tasks)
-  throw Error("Outside task limit");
-for (const { issue } of tasks) {
+export function checkAccount() {
   if (
-    !forkLocale(issue) ||
-    !current.some((i) => JSON.stringify(i) === JSON.stringify(issue))
+    api("user").login !== forkRepo.split("/")[0] ||
+    api(endpoint).parent?.full_name !== "date-fns/date-fns"
   )
-    throw Error("Stale issue");
-  verifyReceipt(issue);
+    throw Error("Wrong account or repository");
 }
-for (const { issue } of tasks) publish(issue);
+export function existing(issue: Issue) {
+  const branch = branchFor(issue);
+  return api(
+    endpoint +
+      "/pulls?state=all&head=" +
+      encodeURIComponent(forkRepo.split("/")[0] + ":" + branch),
+  );
+}
