@@ -1,22 +1,31 @@
 # Debt Burndown Crew
 
-A Night Shift hackathon project by team Burndown. The planned Omega workflow will select small SonarQube maintainability findings, ask Tirion for isolated fixes and prepare verified changes for human review.
+Team Burndown · Night Shift
 
-## Current status
+## Read-only discovery
 
-This first commit contains an offline Omega starter and a CI baseline. The echo model and example tools do not perform autonomous repairs.
-
-## Local quickstart
-
-Use Node.js 22.18 or later and npm.
+Run the TypeScript workflow on Node.js 22.18+ from the repository root.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run typecheck
-npm start
+npm test
+npm run discover -- first-shift 3
 ```
 
-The smoke test should print an echo response. No model credentials are needed.
+This reads public findings for the crew's SonarQube Cloud project on main. It needs no token or model key. It writes only local run artifacts. No source edits, Git operations or PRs happen during discovery.
+
+1. **Scout** fetches unresolved issues in pages of 100. HTTP failures, duplicate keys, malformed pages or a changing issue count stop the run. The API limit here is 10,000 findings.
+2. **Triager** accepts only TypeScript unused-import code smells (S1128) in selected src paths for inspection. It records why each other issue was skipped. Path checks alone cannot establish whether an edit is safe.
+3. **Planner** ranks by severity, estimated remediation minutes and issue key. It queues at most one task per file and defers overflow. The default task limit is 3, configurable from 1 through 50.
+
+These are deterministic Omega tool nodes. Tirion generated the initial triage and planning logic during development. The autonomous Fixer and review stages are still pending. The generated Omega example remains available separately via npm start.
+
+### Restart and inspect
+
+Repeat the discovery command with the same ID and limit to resume the last saved Omega step or read the completed report. Use a fresh ID for a new scan. Omitting the ID generates one. Run only one process per ID. A partially fetched snapshot may be read again after interruption.
+
+In `runs/first-shift/`, read `report.json` for tasks, deferred keys and skip reasons, and `events.jsonl` for timestamped transitions. An empty queue is valid. The checkpoint and tool journal contain issue data. Keep this directory private and publish only reviewed evidence. The offline test suite kills a child process after Scout and resumes from disk with the network reader disabled.
 
 ## Continuous integration
 

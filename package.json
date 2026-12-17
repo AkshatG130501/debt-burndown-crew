@@ -9,7 +9,9 @@
     "workflow": "omega workflow run omega.workflow.json --input \"hello\" --json",
     "framework": "omega framework check .omega/framework/*/omega.framework.json --json",
     "check:scaffold": "tsx scripts/check-scaffold.ts",
-    "prepack": "npm run check:scaffold"
+    "prepack": "npm run check:scaffold",
+    "discover": "node --import tsx src/cli.ts",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.5.0",

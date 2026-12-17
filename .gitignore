@@ -13,3 +13,5 @@ coverage/
 .tirion/
 *.log
 *.sqlite*
+
+/runs/
