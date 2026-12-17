@@ -1,0 +1,171 @@
+import { execFileSync } from "node:child_process";
+import { realpathSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+export const pilot = resolve("runs/fork-pilot");
+const env = {
+  PATH: process.env.PATH,
+  HOME: join(pilot, "env"),
+  CI: "1",
+  TZ: "UTC",
+  LANG: "C",
+  NO_COLOR: "1",
+};
+const modules = ["en-US", "es", "fr"].map(
+  (locale) => "src/locale/" + locale + "/_lib/match/index.ts",
+);
+function invoke(
+  cwd: string,
+  bin: string,
+  args: string[],
+  file: string,
+  deadline: number,
+) {
+  const timeout = Math.min(180000, deadline - Date.now());
+  if (timeout <= 0) throw Error("Execution deadline");
+  try {
+    const result = execFileSync(bin, args, {
+      cwd,
+      env,
+      timeout,
+      encoding: "utf8",
+      maxBuffer: 4_000_000,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    writeFileSync(file, result);
+    return result;
+  } catch (e) {
+    const output = e as { stdout?: string; stderr?: string };
+    writeFileSync(file, (output.stdout ?? "") + "\n" + (output.stderr ?? ""));
+    throw Error("Verification failed: " + file.split("/").at(-1));
+  }
+}
+
+export function install(cwd: string, dir: string, end: number) {
+  invoke(
+    cwd,
+    join(pilot, "env/node_modules/.bin/pnpm"),
+    [
+      "install",
+      "--prefer-offline",
+      "--ignore-scripts",
+      "--frozen-lockfile",
+      "--store-dir",
+      join(pilot, "store"),
+    ],
+    join(dir, "install.log"),
+    end,
+  );
+}
+
+type Suite = {
+  name: string;
+  assertionResults: { fullName: string; status: string }[];
+};
+export function verifyCore(cwd: string, dir: string, end: number) {
+  mkdirSync(dir, { recursive: true });
+  const core = realpathSync(join(cwd, "pkgs/core"));
+  const run = (bin: string, args: string[], name: string) =>
+    invoke(core, bin, args, join(dir, name), end);
+  run(
+    "node_modules/.bin/tsc",
+    [
+      "--ignoreConfig",
+      "--noEmit",
+      "--strict",
+      "--skipLibCheck",
+      "--target",
+      "es2022",
+      "--module",
+      "nodenext",
+      "--allowImportingTsExtensions",
+      ...modules,
+    ],
+    "types.log",
+  );
+  const examples = run(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+ import assert from "node:assert/strict";
+ const out=[];
+ for(const [locale,suffix] of [["en-US","nd"],["es","º"],["fr","ème"]]){
+  const {match}=await import("./src/locale/"+locale+"/_lib/match/index.ts");
+  for(const input of ["","x","-1","0","003","002"+suffix+" day","999999999","12.5","42 rest","３","00123abc"]){
+    const result=match.ordinalNumber(input);
+    if(input==="002"+suffix+" day") assert.deepEqual(result,{value:2,rest:" day"});
+    if(input==="x") assert.equal(result,null);
+    out.push([locale,input,result]);
+  }
+ }
+ console.log(JSON.stringify(out));`,
+    ],
+    "ordinals.json",
+  );
+  const report = join(dir, "suite.json");
+  const coverage = join(dir, "coverage");
+  run(
+    "node_modules/.bin/vitest",
+    [
+      "run",
+      "--project",
+      "main",
+      "--maxWorkers=2",
+      "--coverage.enabled",
+      "--coverage.provider=v8",
+      "--coverage.include=src/locale/{es,fr,en-US}/_lib/match/index.ts",
+      "--coverage.reporter=json-summary",
+      "--coverage.reportsDirectory=" + coverage,
+      "--reporter=json",
+      "--outputFile=" + report,
+    ],
+    "suite.log",
+  );
+  const suite = JSON.parse(readFileSync(report, "utf8"));
+  if (
+    !suite.success ||
+    suite.numFailedTests ||
+    !suite.numPassedTests ||
+    suite.snapshot.failure
+  )
+    throw Error("Baseline or candidate failures");
+  const outcomes = suite.testResults
+    .flatMap((row: Suite) =>
+      row.assertionResults.map((a) =>
+        [row.name.slice(core.length), a.fullName, a.status].join("|"),
+      ),
+    )
+    .sort();
+  const summary = JSON.parse(
+    readFileSync(join(coverage, "coverage-summary.json"), "utf8"),
+  );
+  const scores = modules.flatMap((file) =>
+    ["lines", "functions", "branches", "statements"].map((key) => {
+      const score = summary[join(core, file)]?.[key]?.pct;
+      if (!Number.isFinite(score)) throw Error("Missing coverage");
+      return score as number;
+    }),
+  );
+  return {
+    outcomes,
+    scores,
+    examples,
+    passed: suite.numPassedTests as number,
+    pending: suite.numPendingTests as number,
+  };
+}
+export function compare(
+  before: ReturnType<typeof verifyCore>,
+  after: ReturnType<typeof verifyCore>,
+) {
+  if (before.examples !== after.examples)
+    throw Error("Ordinal behavior changed");
+  if (JSON.stringify(before.outcomes) !== JSON.stringify(after.outcomes))
+    throw Error("Test set or outcomes changed");
+  if (
+    before.scores.length !== after.scores.length ||
+    before.scores.some((n, i) => after.scores[i] < n)
+  )
+    throw Error("Coverage regression");
+}

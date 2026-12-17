@@ -150,6 +150,25 @@ The monitor uses public GET requests only. It never executes target code, calls 
 
 The default shift.json requests 370 minutes with 10-minute polls, 800 HTTP attempts including retries and three inspection tasks per project per poll. A transient failure gets up to two retries. Two consecutive failed checks pause that source for three cycles. These limits apply to monitoring. The explicit playground fix command is separate.
 
-Each cycle checks the crew and playground main gates, playground PR #1 and the date-fns fork's maintainability backlog. Date-fns metrics are read in path order in non-overlapping batches per revision. New revisions restart file coverage. The agent workflow triages findings for the current batch, retaining the original monorepo paths. Numeric conversions that could change coercion require human review. There is no automated fork editing. The dashboard distinguishes SonarQube's current open count from cumulative batch decisions. Remediation estimates do not represent savings.
+Each cycle checks the crew and playground main gates, playground PR #1 and the date-fns fork's maintainability backlog. Date-fns metrics are read in path order in non-overlapping batches per revision. New revisions restart file coverage. The agent workflow triages findings for the current batch, retaining the original monorepo paths. Numeric conversions that could change coercion require human review. The overnight monitor never edits the fork. The dashboard distinguishes SonarQube's current open count from cumulative batch decisions. Remediation estimates do not represent savings.
 
 Open runs/night-<id>/morning.html for the live report. The private folder also holds shift.json, events.jsonl and per-cycle Omega checkpoints under checks/. Review evidence before sharing. A missing PR gate or uncomputed main gate is never a pass.
+
+## Phase 3A fork pilot
+
+Run the fixer separately from the read-only monitor. It targets the AkshatG130501/date-fns fork at the revision pinned in src/fork-policy.ts. It handles only the S7773 global parseInt finding in the en-US, es and fr ordinal matchers. A changed main revision or stale analysis stops the pilot.
+
+Use Node 24, Git, a configured Tirion CLI, the crew dependencies and a clean sibling checkout cloned from https://github.com/AkshatG130501/date-fns.git. Run from the crew directory. Installation disables lifecycle scripts. Verification executes the pinned fork's tests locally, so review the revision before running it.
+
+```sh
+export PILOT="$PWD/runs/fork-pilot"
+npm install --prefix "$PILOT/env" --ignore-scripts pnpm@11.29.1
+(cd ../date-fns && "$PILOT/env/node_modules/.bin/pnpm" install --store-dir "$PILOT/store" --frozen-lockfile --ignore-scripts)
+npm run fork:fix
+```
+
+Omega plans the tasks. Tirion proposes one line in each isolated checkout. The verifier compares the core suite, scoped TypeScript checks, coverage and 33 parsing cases against main. A separate Tirion review must approve the edit before the runner saves a local branch. Temporary checkouts are removed after each attempt.
+
+Watch activity with `tail -f runs/fork-pilot/*/activity.jsonl`. Each issue directory holds the proposal, test evidence, review and commit receipt. Keep these private. The default fork-limits.json allows three tasks, six model requests per revision and a 15-minute execution budget per invocation. Two recorded candidate failures pause further attempts for diagnosis. Retries reuse saved proposals and reviews. Request limits do not guarantee a dollar ceiling.
+
+After reviewing the branches, use `npm run fork:publish -- --draft` with GitHub CLI authenticated as AkshatG130501. The publisher checks live findings, the fork identity, base revision, receipts and exact diffs. It opens or reuses matching drafts on the fork only. It never merges. A draft receipt leaves the remote quality gate unverified.
