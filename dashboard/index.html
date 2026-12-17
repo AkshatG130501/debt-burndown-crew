@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Night Shift · Agent activity</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <strong id="brand">Night Shift</strong>
+        <nav>
+          <a href="#overview">Overview</a><a href="#activity">Activity log</a
+          ><a href="#pulls">Pull requests</a>
+        </nav>
+        <span id="sync" role="status">Connecting</span
+        ><button
+          id="refresh"
+          aria-label="Refresh activity"
+          title="Refresh activity"
+        ></button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading">
+        <h1>Agent activity</h1>
+        <a id="repo" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <div id="error" role="alert"></div>
+      <section id="hero"></section>
+      <div class="grid">
+        <article id="feed">
+          <div class="row">
+            <h2>Recent activity</h2>
+            <select aria-label="Filter activity by agent" id="filter">
+              <option value="">All agents</option>
+            </select>
+          </div>
+          <div id="events"></div>
+          <a class="more" href="#activity">View activity log →</a>
+        </article>
+        <aside>
+          <article id="pulls">
+            <div class="row">
+              <h2>Pull requests</h2>
+              <span id="count"></span>
+            </div>
+            <p class="context">
+              Local verification and publication records from the fork fixer.
+              Open a fix to see its review and check the current PR on GitHub.
+            </p>
+            <div id="drafts"></div>
+            <a class="more" href="#pulls">View pull requests →</a>
+          </article>
+          <article id="quality">
+            <div class="row">
+              <h2>Quality gates</h2>
+              <small>SonarQube · main</small>
+            </div>
+            <div id="gates"></div>
+          </article>
+        </aside>
+      </div>
+      <footer>
+        Read-only dashboard · Local snapshots refresh every 5 seconds
+      </footer>
+    </main>
+    <dialog>
+      <button id="close" aria-label="Close details">×</button>
+      <div id="detail"></div>
+    </dialog>
+  </body>
+</html>

@@ -172,3 +172,11 @@ Omega plans the tasks. Tirion proposes one line in each isolated checkout. The v
 Watch activity with `tail -f runs/fork-pilot/*/activity.jsonl`. Each issue directory holds the proposal, test evidence, review and commit receipt. Keep these private. The default fork-limits.json allows three tasks, six model requests per revision and a 15-minute execution budget per invocation. Two recorded candidate failures pause further attempts for diagnosis. Retries reuse saved proposals and reviews. Request limits do not guarantee a dollar ceiling.
 
 After reviewing the branches, use `npm run fork:publish -- --draft` with GitHub CLI authenticated as AkshatG130501. The publisher checks live findings, the fork identity, base revision, receipts and exact diffs. It opens or reuses matching drafts on the fork only. It never merges. A draft receipt leaves the remote quality gate unverified.
+
+## Phase 3B activity dashboard
+
+Run `npm run dashboard` from the crew directory and open http://127.0.0.1:4173. Set DASHBOARD_PORT to change the port. Stop the server with Ctrl+C. Starting or stopping the dashboard leaves the monitor and fixer alone.
+
+The browser reads a local snapshot every five seconds. The sync indicator describes that connection. Monitor status is inferred from the latest shift checkpoint and schedule. A missing update more than one minute past the expected check is marked stale. File counts deduplicate paths at the current revision. Gate results and open findings come from the latest completed cycle.
+
+Use Activity log to filter by agent and open individual events. The feed combines the newest overnight shift with the pinned fork pilot, which runs separately. Pull requests shows saved verification and publication receipts. Follow the links to GitHub for current review status and SonarQube for findings. The server binds only to loopback and does not call a model, poll external APIs or modify runs.
