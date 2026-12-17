@@ -25,7 +25,7 @@ function minutes(raw: unknown): number {
   return Number(days || 0) * 480 + Number(hours || 0) * 60 + Number(mins || 0);
 }
 
-function normalize(raw: unknown): Issue {
+function normalize(raw: unknown, project: string): Issue {
   const row = record(raw);
   const component = field(row, "component");
   if (
@@ -48,13 +48,16 @@ function normalize(raw: unknown): Issue {
   };
 }
 
-export async function scout(request = fetch): Promise<Issue[]> {
+export async function scout(
+  request = fetch,
+  target = project,
+): Promise<Issue[]> {
   const issues = new Map<string, Issue>();
   let total: number | undefined;
   for (let page = 1; page <= 100; page++) {
     const params = new URLSearchParams({
       organization,
-      componentKeys: project,
+      componentKeys: target,
       branch: "main",
       resolved: "false",
       ps: String(pageSize),
@@ -86,7 +89,7 @@ export async function scout(request = fetch): Promise<Issue[]> {
     )
       throw Error("Incomplete issue page");
     for (const raw of body.issues) {
-      const issue = normalize(raw);
+      const issue = normalize(raw, target);
       if (issues.has(issue.key))
         throw Error("Duplicate issue during pagination");
       issues.set(issue.key, issue);

@@ -38,7 +38,18 @@ function pathReason(file: string): string | undefined {
   return undefined;
 }
 
-function skipReason(issue: Issue): string | undefined {
+export function playgroundSort(issue: Issue) {
+  return (
+    issue.kind === "BUG" &&
+    issue.rule === "typescript:S2871" &&
+    issue.file === "src/summary.ts" &&
+    issue.line > 0 &&
+    severities.includes(issue.severity)
+  );
+}
+
+function skipReason(issue: Issue, playground: boolean): string | undefined {
+  if (playground && playgroundSort(issue)) return undefined;
   if (issue.kind !== "CODE_SMELL") return "Not a CODE_SMELL";
   if (issue.rule !== "typescript:S1128") return "Not an unused-import rule";
   if (issue.line < 1) return "Missing source line";
@@ -47,14 +58,17 @@ function skipReason(issue: Issue): string | undefined {
 }
 
 // Eligibility permits inspection only, never automatic modification.
-export function triage(issues: Issue[]): {
+export function triage(
+  issues: Issue[],
+  playground = false,
+): {
   eligible: Issue[];
   skipped: { key: string; reason: string }[];
 } {
   const eligible: Issue[] = [];
   const skipped: { key: string; reason: string }[] = [];
   for (const issue of issues) {
-    const reason = skipReason(issue);
+    const reason = skipReason(issue, playground);
     if (reason !== undefined) skipped.push({ key: issue.key, reason });
     else eligible.push(issue);
   }

@@ -11,7 +11,8 @@
     "check:scaffold": "tsx scripts/check-scaffold.ts",
     "prepack": "npm run check:scaffold",
     "discover": "node --import tsx src/cli.ts",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "fix": "node --import tsx src/fix.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.5.0",

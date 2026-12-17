@@ -19,13 +19,32 @@ This reads public findings for the crew's SonarQube Cloud project on main. It ne
 2. **Triager** accepts only TypeScript unused-import code smells (S1128) in selected src paths for inspection. It records why each other issue was skipped. Path checks alone cannot establish whether an edit is safe.
 3. **Planner** ranks by severity, estimated remediation minutes and issue key. It queues at most one task per file and defers overflow. The default task limit is 3, configurable from 1 through 50.
 
-These are deterministic Omega tool nodes. Tirion generated the initial triage and planning logic during development. The autonomous Fixer and review stages are still pending. The generated Omega example remains available separately via npm start.
+These are deterministic Omega tool nodes. Tirion generated the initial triage and planning logic during development. The separate playground workflow adds a Tirion Fixer and a second review call. The generated Omega example remains available separately via npm start.
 
 ### Restart and inspect
 
 Repeat the discovery command with the same ID and limit to resume the last saved Omega step or read the completed report. Use a fresh ID for a new scan. Omitting the ID generates one. Run only one process per ID. A partially fetched snapshot may be read again after interruption.
 
 In `runs/first-shift/`, read `report.json` for tasks, deferred keys and skip reasons, and `events.jsonl` for timestamped transitions. An empty queue is valid. The checkpoint and tool journal contain issue data. Keep this directory private and publish only reviewed evidence. The offline test suite kills a child process after Scout and resumes from disk with the network reader disabled.
+
+## One-fix playground pilot
+
+The pilot targets [debt-burndown-playground](https://github.com/AkshatG130501/debt-burndown-playground) alongside this repository. Use the exact audited main commit shown in src/playground.ts. A different commit requires a fresh review before execution. Run from the crew root with a signed-in Tirion CLI and Git.
+
+```sh
+git clone https://github.com/AkshatG130501/debt-burndown-playground.git ../debt-burndown-playground
+npm run fix
+```
+
+Skip cloning if the sibling checkout exists. The default run reads the public main analysis, may consume two Tirion model calls, and prepares a local candidate branch. It does not push. The playground's GitHub owner may additionally run `npm run fix -- --draft` with gh and HTTPS Git authenticated as AkshatG130501. That publishes a draft or reuses its existing PR after checking the head and base. It cannot merge. Do not run concurrent pilots.
+
+### What the pilot verifies
+
+The initial scan flagged typescript:S2871 in the review summary, not the unused import. Only the playground profile admits that finding on src/summary.ts. The comparator must preserve default UTF-16 ordering for strings. Unused imports are restricted to a single unreferenced named binding from node:path or node:util. The sample source is public and sent to Tirion as data with tools disabled.
+
+Omega hands the first planned task to the Fixer. The proposed file must match an independently computed edit byte for byte. A disposable detached worktree runs the original and candidate TypeScript checks, tests with 100% line, function and branch thresholds, and mixed Unicode ordering checks. A fresh Tirion context reviews the change using the same model. A rejection discards the checkout. It never resets the user's checkout.
+
+Inspect `runs/playground-ee477337b2/` for timestamps, saved workflow state, candidate/change.patch, baseline and candidate coverage, review verdict and result.json or draft.json. Model outputs are reused on restart. A .pending marker indicates an uncertain or incomplete call. Inspect it before any manual retry. Local evidence is private and must be trusted. A draft with no exact-revision SonarQube result remains unverified. Even a passing new-code gate alone cannot prove the original issue is gone.
 
 ## Continuous integration
 
