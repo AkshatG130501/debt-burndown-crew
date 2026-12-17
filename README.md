@@ -156,7 +156,7 @@ Open runs/night-<id>/morning.html for the live report. The private folder also h
 
 ## Phase 3A fork pilot
 
-Run the fixer separately from the read-only monitor. It targets the AkshatG130501/date-fns fork at the revision pinned in src/fork-policy.ts. It handles only the S7773 global parseInt finding in the en-US, es, fr, de and it ordinal matchers. A changed main revision or stale analysis stops the pilot.
+Run the fixer separately from the read-only monitor. It targets the AkshatG130501/date-fns fork at the revision pinned in src/fork-policy.ts. The initial S7773 cleanup handles the global parseInt finding in the en-US, es, fr, de and it ordinal matchers. Phase 4B adds the private invalid-date helper. A changed main revision or stale analysis stops the pilot.
 
 Use Node 24, Git, a configured Tirion CLI, the crew dependencies and a clean sibling checkout cloned from https://github.com/AkshatG130501/date-fns.git. Run from the crew directory. Installation disables lifecycle scripts. Verification executes the pinned fork's tests locally, so review the revision before running it.
 
@@ -167,7 +167,7 @@ npm install --prefix "$PILOT/env" --ignore-scripts pnpm@11.29.1
 npm run fork:fix
 ```
 
-Omega plans the tasks. Tirion proposes one line in each isolated checkout. The verifier compares the core suite, scoped TypeScript checks, coverage and 55 parsing cases against main. A separate Tirion review must approve the edit before the runner saves a local branch. Temporary checkouts are removed after each attempt.
+Omega plans the tasks. Tirion proposes one line in each isolated checkout. The verifier compares the core suite, scoped TypeScript checks, coverage and 60 behavior checks against main. A separate Tirion review must approve the edit before the runner saves a local branch. Temporary checkouts are removed after each attempt.
 
 Watch activity with `tail -f runs/fork-pilot/*/activity.jsonl`. Each issue directory holds the proposal, test evidence, review and commit receipt. Keep these private. The default fork-limits.json allows three tasks for the standalone pilot, ten model requests per revision and a 15-minute execution budget per invocation. Two recorded candidate failures pause further attempts for diagnosis. Retries reuse saved proposals and reviews. Request limits do not guarantee a dollar ceiling.
 
@@ -196,6 +196,20 @@ npm run fork:auto -- shift-01 --draft --watch
 
 The worker consumes the monitor’s full open-finding list. Its file metrics batch is independent. A checkpoint must be successful, for the pinned revision, and at most one poll interval plus one minute old. The worker refreshes SonarQube and checks the checkout and remote main before work and again before publishing. Omega triages and plans. For each selected task the worker runs the isolated Tirion fix, compares the five locale modules against the clean baseline, asks a separate Tirion session for approval, then publishes a draft before taking the next task.
 
-Only reviewed ordinal parseInt calls qualify. Existing publication receipts exclude those files from later passes. The worker reserves at most two autonomous issue keys per revision. The ten model requests are shared across fork runs, including the six used in the initial pilot. Preview spends none. The watch loop stops at the task or request limit, the monitor deadline, or the configured 15-minute budget. It does not run for the full overnight shift. A failed check stops the pass. Remote quality remains unverified until a matching analysis is available. Humans retain merge control.
+Only the exact reviewed edits in src/fork-policy.ts qualify. Existing publication receipts exclude those files from later passes. The worker reserves at most two autonomous issue keys per revision. The ten model requests are shared across fork runs, including the six used in the initial pilot. Preview spends none. The watch loop stops at the task or request limit, the monitor deadline, or the configured 15-minute budget. It does not run for the full overnight shift. A failed check stops the pass. Remote quality remains unverified until a matching analysis is available. Humans retain merge control.
 
-Keep the private runs directory across invocations. The lock file in the revision directory prevents overlapping automatic workers. After a hard interruption, confirm its recorded process has stopped before clearing a stale lock. Avoid running the standalone fixer or publisher concurrently. The activity dashboard reads the same event log and publication receipts.
+Keep the private runs directory across invocations. A SQLite lock prevents overlapping fork commands and releases on process exit. The activity dashboard reads the same event log and publication receipts.
+
+## Phase 4B recovery and spending controls
+
+Use Node 24 with built-in node:sqlite. Some Node releases print an experimental SQLite warning. Keep the private revision directory in runs/fork-pilot across restarts. It contains ledger.sqlite, worker-lock.sqlite, workflow checkpoints, model responses and test evidence. Legacy request markers and autonomous claims are imported when the ledger opens.
+
+Run `npm run fork:recover` to check local verified commits against GitHub without a running monitor. This command performs remote reads only. It records confirmed drafts and rebuilds missing draft receipts locally. Repeating it preserves the same PR and task identities. To resume a stopped autonomous pass, rerun the same command with a fresh monitor checkpoint. Starting a preview never submits a patch. Only a draft-enabled run can publish.
+
+The ledger records each task by repository, base SHA and finding key. It saves the candidate SHA, attempt count, publication intent, PR number and transition history. After interruption, a worker checks the remote branch and looks for a matching PR before writing. A missing PR after an uncertain creation attempt, a changed commit, a closed or promoted PR, or conflicting records require human inspection. An unfinished Tirion response also requires review before another paid request. An abrupt exit during a checkout can leave a temporary worktree for inspection.
+
+The fork limits file controls model requests and local cost reservations. The default spendCents and maxCallCents are zero, so new paid calls are disabled. Only set positive values when a provider-side per-call ceiling is known. Each new request reserves maxCallCents before execution, including calls interrupted after reservation. Legacy requests without recorded costs count at the configured per-call ceiling. This tracks a conservative local allowance, not provider invoices. The existing ten requests and two autonomous tasks remain consumed. Transient SonarQube reads use bounded exponential backoff up to readRetries. Model calls and PR creation are never blindly retried.
+
+The additional S7773 cleanup qualifies only the NaN argument on line 52 of pkgs/core/src/_lib/tp/index.ts at the pinned revision. The direct checks cover 55 parsing inputs and five invalid-date cases. The latter simulate Temporal throwing RangeError, including custom date constructors. No remote quality claim follows from local checks alone.
+
+Run `node --import tsx --test tests/recovery.test.ts` for offline forced-exit, reconciliation, spending and scope checks. They use disposable SQLite databases and simulated PR responses.

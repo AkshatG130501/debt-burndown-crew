@@ -1,1 +1,9 @@
-{ "tasks": 3, "modelCalls": 10, "minutes": 15, "failures": 2 }
+{
+  "tasks": 3,
+  "modelCalls": 10,
+  "minutes": 15,
+  "failures": 2,
+  "readRetries": 2,
+  "spendCents": 0,
+  "maxCallCents": 0
+}

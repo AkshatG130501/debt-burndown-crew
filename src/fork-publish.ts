@@ -1,9 +1,11 @@
+import { Ledger } from "./ledger.js";
+import { reconcile } from "./recovery.js";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   branchFor,
-  forkLocale,
+  cleanup,
   forkRepo,
   forkUrl,
   revision,
@@ -53,14 +55,16 @@ export function verifyReceipt(issue: Issue) {
     cases: result.cases ?? 33,
   };
 }
-export function publish(issue: Issue, deadline = Infinity) {
-  const locale = forkLocale(issue);
+export function publish(issue: Issue, ledger: Ledger, deadline = Infinity) {
+  const rule = cleanup(issue);
+  if (!rule) throw Error("Unsupported task");
+  const title = "Use Number." + rule.symbol + " for " + rule.subject;
   const { branch, sha, passed, pending, cases } = verifyReceipt(issue);
 
   if (api(endpoint + "/commits/main").sha !== revision)
     throw Error("Fork main advanced");
   const prs = existing(issue);
-  if (prs.length > 1) throw Error("Ambiguous prior pull requests");
+  if (reconcile(ledger, issue, sha, prs)) return;
   let pr = prs[0];
   if (!pr) {
     const ref = "refs/heads/" + branch;
@@ -68,7 +72,8 @@ export function publish(issue: Issue, deadline = Infinity) {
     if (remote && remote.split(/\s/)[0] !== sha)
       throw Error("Remote branch collision");
     if (Date.now() >= deadline) throw Error("Publication deadline");
-    if (!remote)
+    if (!remote) {
+      ledger.record(issue, "pushing", sha);
       git(
         root,
         "-c",
@@ -79,12 +84,12 @@ export function publish(issue: Issue, deadline = Infinity) {
         forkUrl,
         sha + ":" + ref,
       );
+    }
     if (api(endpoint + "/commits/" + branch).sha !== sha)
       throw Error("Remote head mismatch");
+    ledger.record(issue, "pushed", sha);
     const body = [
-      "Use Number.parseInt in the " +
-        locale +
-        " ordinal matcher. The radix and callback arguments are unchanged.",
+      title + ". The original arguments are unchanged.",
       "SonarQube Cloud identified typescript:S7773 on main. [Finding](https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=" +
         issue.key +
         ") · " +
@@ -100,9 +105,9 @@ export function publish(issue: Issue, deadline = Infinity) {
         passed +
         " passed, " +
         pending +
-        " pending, zero failures. The tested locale modules passed strict type checks and the coverage comparison. All " +
+        " pending, zero failures. The tested modules passed strict type checks and the coverage comparison. All " +
         cases +
-        " direct ordinal parsing cases matched the baseline.",
+        " direct behavior checks matched the baseline.",
       "Draft for review in the fork only. SonarQube has not confirmed resolution on this candidate. No automatic merge.",
     ].join("\n\n");
     if (
@@ -110,12 +115,13 @@ export function publish(issue: Issue, deadline = Infinity) {
       api(endpoint + "/commits/main").sha !== revision
     )
       throw Error("Deadline or base changed before draft");
+    ledger.record(issue, "creating", sha);
     pr = api(
       endpoint + "/pulls",
       "--method",
       "POST",
       "-f",
-      "title=Use Number.parseInt for " + locale + " ordinal matching",
+      "title=" + title,
       "-f",
       "body=" + body,
       "-f",
@@ -126,26 +132,7 @@ export function publish(issue: Issue, deadline = Infinity) {
       "draft=true",
     );
   }
-  if (
-    pr.base.repo.full_name !== forkRepo ||
-    pr.head.repo.full_name !== forkRepo ||
-    pr.base.ref !== "main" ||
-    pr.head.sha !== sha ||
-    !pr.draft ||
-    pr.state !== "open"
-  )
-    throw Error("PR changed; human review required");
-  const record = {
-    url: pr.html_url,
-    sha,
-    number: pr.number,
-    remoteGate: "unverified",
-    mergeAllowed: false,
-  };
-  writeFileSync(
-    join(dir, issue.key, "draft.json"),
-    JSON.stringify(record, null, 2),
-  );
+  reconcile(ledger, issue, sha, [pr]);
   event("publisher", "draft", pr.html_url, issue.key);
 }
 
@@ -163,4 +150,11 @@ export function existing(issue: Issue) {
       "/pulls?state=all&head=" +
       encodeURIComponent(forkRepo.split("/")[0] + ":" + branch),
   );
+}
+
+export function recover(issue: Issue, ledger: Ledger) {
+  const { sha } = verifyReceipt(issue);
+  const record = reconcile(ledger, issue, sha, existing(issue));
+  if (!record && !ledger.get(issue)?.sha) ledger.record(issue, "verified", sha);
+  return record;
 }

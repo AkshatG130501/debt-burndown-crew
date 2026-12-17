@@ -1,5 +1,5 @@
 import type { Shift } from "./monitor.js";
-import { forkLocale, revision } from "./fork-policy.js";
+import { cleanup, revision } from "./fork-policy.js";
 import { fork } from "./scout.js";
 import type { Issue } from "./triage.js";
 
@@ -27,7 +27,7 @@ export function candidates(
   occupied: Set<string>,
 ) {
   return issues.filter(
-    (i) => forkLocale(i) && open.has(i.key) && !occupied.has(i.file),
+    (i) => cleanup(i) && open.has(i.key) && !occupied.has(i.file),
   );
 }
 
@@ -45,7 +45,7 @@ export async function execute(tasks: Issue[], hooks: Hooks) {
     tasks.length > 2 ||
     new Set(tasks.map((i) => i.file)).size !== tasks.length ||
     new Set(tasks.map((i) => i.key)).size !== tasks.length ||
-    tasks.some((i) => !forkLocale(i))
+    tasks.some((i) => !cleanup(i))
   )
     throw Error("Invalid autonomous queue");
   for (const issue of tasks) {

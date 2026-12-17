@@ -1,4 +1,4 @@
-import { forkLocale } from "./fork-policy.js";
+import { cleanup } from "./fork-policy.js";
 export interface Issue {
   key: string;
   rule: string;
@@ -63,7 +63,7 @@ function skipReason(
       return "Human review: inspect numeric semantics";
     if (issue.line < 1 || !severities.includes(issue.severity))
       return "Missing location or severity";
-    if (forkLocale(issue)) return undefined;
+    if (cleanup(issue)) return undefined;
     const relative = issue.file.replace(/^pkgs\/core\/src\//, "src/");
     if (relative.endsWith(".tp.ts")) return "Template: edit at source only";
     return pathReason(relative);

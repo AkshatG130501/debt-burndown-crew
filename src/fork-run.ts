@@ -1,3 +1,5 @@
+import { Ledger, atomicJSON } from "./ledger.js";
+import { retryRead } from "./retry.js";
 import {
   existsSync,
   readFileSync,
@@ -12,7 +14,7 @@ import { discover } from "./discovery.js";
 import { git, isolated, once } from "./playground.js";
 import { tirion, review } from "./tirion.js";
 import {
-  forkLocale,
+  cleanup,
   verifyReplacement,
   branchFor,
   revision,
@@ -58,13 +60,34 @@ export function ensureBase() {
   )
     throw Error("Fork base, remote or clean checkout required");
 }
-export async function liveIssues() {
+export async function liveIssues(deadline = Date.now() + 120000) {
+  const request: typeof fetch = (url, options) =>
+    retryRead(
+      async () => {
+        const response = await fetch(url, {
+          ...options,
+          signal: AbortSignal.timeout(
+            Math.max(1, Math.min(15000, deadline - Date.now())),
+          ),
+        });
+        if (!response.ok) throw Error("HTTP " + response.status);
+        return response;
+      },
+      limits.readRetries,
+      deadline,
+      (attempt, delay) =>
+        event(
+          "scout",
+          "retry",
+          "Sonar read retry " + attempt + " in " + delay + " ms",
+        ),
+    );
   const url =
     "https://sonarcloud.io/api/project_analyses/search?project=" +
     fork +
     "&branch=main&ps=1";
   async function head() {
-    const r = await fetch(url, {
+    const r = await request(url, {
       signal: AbortSignal.timeout(15000),
       redirect: "error",
     });
@@ -75,7 +98,7 @@ export async function liveIssues() {
     return a.key;
   }
   const analysis = await head();
-  const issues = (await scout(fetch, fork)).filter((i) => forkLocale(i));
+  const issues = (await scout(request, fork)).filter((i) => cleanup(i));
   if (analysis !== (await head())) throw Error("Analysis changed");
   return issues;
 }
@@ -88,29 +111,28 @@ export function approvedTree(issue: Issue, source: string, newSource: string) {
   )
     throw Error("Candidate contains additional edits");
 }
-function reserve(deadline: number, prompt: string) {
+function reserve(deadline: number, prompt: string, ledger: Ledger) {
   if (Date.now() + 120000 > deadline)
     throw Error("Insufficient time for model call");
-  for (let i = 1; i <= limits.modelCalls; i++) {
-    const marker = join(dir, "request-" + i);
-    if (existsSync(marker)) continue;
-    writeFileSync(marker, new Date().toISOString(), { flag: "wx" });
-    return tirion(prompt);
-  }
-  throw Error("Model request budget exhausted");
+  ledger.reserve(limits);
+  return tirion(prompt);
 }
 
 export function buildCandidate(
   issue: Issue,
   before: ReturnType<typeof verifyCore>,
   end: number,
+  ledger: Ledger,
 ) {
+  const rule = cleanup(issue);
+  if (!rule) throw Error("Unsupported task");
+  ledger.record(issue, "building");
   const branch = branchFor(issue);
   const path = join(dir, issue.key);
   mkdirSync(path, { recursive: true });
   const log = (agent: string, status: string, message: string) =>
     event(agent, status, message, issue.key);
-  const model = (prompt: string) => reserve(end, prompt);
+  const model = (prompt: string) => reserve(end, prompt, ledger);
   return isolated(root, revision, (cwd) => {
     const file = join(cwd, issue.file);
     const source = readFileSync(file, "utf8");
@@ -123,7 +145,11 @@ export function buildCandidate(
     const line = source.split("\n")[issue.line - 1].trim();
     const replacement = once(path, "line.txt", () =>
       model(
-        "Fix TypeScript S7773 in this one line by using Number.parseInt instead of global parseInt. Preserve arguments, punctuation and formatting. Return exactly the one trimmed source line, no markdown or prose.\n" +
+        "Fix TypeScript S7773 in this one line by using Number." +
+          rule.symbol +
+          " instead of global " +
+          rule.symbol +
+          ". Preserve arguments, punctuation and formatting. Return exactly the one trimmed source line, no markdown or prose.\n" +
           line,
       ),
     );
@@ -169,7 +195,7 @@ export function buildCandidate(
         cwd,
         "commit",
         "-qm",
-        "Use Number.parseInt in " + forkLocale(issue) + " ordinal matching",
+        "Use Number." + rule.symbol + " for " + rule.subject,
       );
       git(cwd, "branch", branch, "HEAD");
     }
@@ -185,24 +211,21 @@ export function buildCandidate(
       cases: after.cases,
       verdict,
     };
-    writeFileSync(join(path, "verified.json"), JSON.stringify(result, null, 2));
+    atomicJSON(join(path, "verified.json"), result);
+    ledger.record(issue, "verified", sha);
     log("critic", "approved", branch + " " + sha);
     return result;
   });
 }
 
-export async function run() {
+export async function run(ledger: Ledger) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const end = Date.now() + limits.minutes * 60000;
   ensureBase();
   event("scout", "working", "Verify current fork findings");
   const issues = await liveIssues();
   if (!issues.length) throw Error("No eligible issues");
-  event(
-    "triager",
-    "completed",
-    issues.length + " matching private locale helpers",
-  );
+  event("triager", "completed", issues.length + " matching private helpers");
   const before = verifyCore(root, join(dir, "baseline"), end);
   ensureBase();
   event(
@@ -230,8 +253,10 @@ export async function run() {
         const receipt = join(dir, issue.key, "verified.json");
         if (existsSync(receipt)) continue;
         try {
-          buildCandidate(issue, before, end);
+          buildCandidate(issue, before, end, ledger);
         } catch (e) {
+          if (ledger.get(issue)?.phase === "building")
+            ledger.record(issue, "failed");
           writeFileSync(join(dir, "failure-" + Date.now()), issue.key);
           event(
             "verifier",

@@ -1,9 +1,10 @@
+import { cleanup } from "./fork-policy.js";
+import { Ledger } from "./ledger.js";
 import {
   existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +20,7 @@ import {
   liveIssues,
   root,
 } from "./fork-run.js";
-import { checkAccount, existing, publish } from "./fork-publish.js";
+import { checkAccount, existing, publish, recover } from "./fork-publish.js";
 import { verifyCore } from "./fork-verify.js";
 import { fork } from "./scout.js";
 import { plan, triage, type Issue } from "./triage.js";
@@ -37,14 +38,13 @@ const readShift = (): Shift =>
   JSON.parse(readFileSync(join("runs", "night-" + id, "shift.json"), "utf8"));
 const end = Math.min(Date.now() + limits.minutes * 60000, readShift().end);
 mkdirSync(dir, { recursive: true, mode: 0o700 });
-const lock = join(dir, "auto.lock");
-writeFileSync(lock, String(process.pid), { flag: "wx" });
+const ledger = new Ledger(dir);
 const names = () => readdirSync(dir);
 const count = (pattern: RegExp) =>
   names().filter((n) => pattern.test(n)).length;
-const remaining = () => limits.modelCalls - count(/^request-\d+$/);
+const remaining = () => ledger.remaining(limits);
 const ready = (i: Issue) => existsSync(join(dir, i.key, "verified.json"));
-const claimed = (i: Issue) => existsSync(join(dir, "auto-task-" + i.key));
+const claimed = (i: Issue) => ledger.claimed(i);
 const cap = Math.min(limits.tasks, 2);
 function check() {
   if (Date.now() >= end || count(/^failure-/) >= limits.failures)
@@ -59,17 +59,19 @@ async function cycle(s: Shift) {
     "working",
     "Monitor " + id + " · cycle " + (index + 1) + " · refreshing SonarQube",
   );
-  const issues = await liveIssues();
+  const issues = await liveIssues(end);
   const occupied = new Set<string>();
   for (const i of issues) {
-    if (
-      existsSync(join(dir, i.key, "draft.json")) ||
-      (existing(i).length && !ready(i))
-    )
-      occupied.add(i.file);
+    if (ready(i)) {
+      if (recover(i, ledger)) occupied.add(i.file);
+    } else {
+      if (ledger.get(i)?.sha || existsSync(join(dir, i.key, "draft.json")))
+        throw Error("Missing verified receipt");
+      if (existing(i).length) occupied.add(i.file);
+    }
   }
   const queue = candidates(issues, open, occupied);
-  const slots = Math.max(0, cap - count(/^auto-task-/));
+  const slots = Math.max(0, cap - ledger.claims);
   const retry = queue.filter(claimed);
   const fresh = queue.filter((i) => !claimed(i));
   const available = triage(fresh, false, true).eligible;
@@ -105,7 +107,7 @@ async function cycle(s: Shift) {
   event(
     "planner",
     "completed",
-    report.tasks.map((t) => t.issue.file.split("/")[4]).join(", ") +
+    report.tasks.map((t) => cleanup(t.issue)?.subject).join(", ") +
       " · " +
       (live ? "autonomous draft queue" : "preview only"),
   );
@@ -120,7 +122,7 @@ async function cycle(s: Shift) {
       hasProposal: (i) => existsSync(join(dir, i.key, "line.txt")),
       current: async () => {
         const latest = checkpoint(readShift(), Date.now());
-        return (await liveIssues()).filter((i) => latest.open.has(i.key));
+        return (await liveIssues(end)).filter((i) => latest.open.has(i.key));
       },
       build(issue) {
         if (!before) {
@@ -138,8 +140,10 @@ async function cycle(s: Shift) {
         check();
         claim(issue);
         try {
-          buildCandidate(issue, before, end);
+          buildCandidate(issue, before, end, ledger);
         } catch (e) {
+          if (ledger.get(issue)?.phase === "building")
+            ledger.record(issue, "failed");
           writeFileSync(join(dir, "failure-" + Date.now()), issue.key);
           event(
             "verifier",
@@ -153,16 +157,14 @@ async function cycle(s: Shift) {
       publish(issue) {
         claim(issue);
         checkAccount();
-        publish(issue, end);
+        publish(issue, ledger, end);
       },
     },
   );
   return index;
 }
 function claim(i: Issue) {
-  if (claimed(i)) return;
-  if (count(/^auto-task-/) >= cap) throw Error("Autonomous task limit reached");
-  writeFileSync(join(dir, "auto-task-" + i.key), i.file, { flag: "wx" });
+  ledger.claim(i, cap);
 }
 try {
   checkAccount();
@@ -175,7 +177,7 @@ try {
     if (
       !flags.includes("--watch") ||
       remaining() < 2 ||
-      count(/^auto-task-/) >= cap ||
+      ledger.claims >= cap ||
       Date.now() + 120000 >= end
     )
       break;
@@ -196,5 +198,5 @@ try {
   );
   throw e;
 } finally {
-  unlinkSync(lock);
+  ledger.close();
 }

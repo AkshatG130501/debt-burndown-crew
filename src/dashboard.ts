@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Shift } from "./monitor.js";
-import { forkRepo, revision, forkLocale } from "./fork-policy.js";
+import { forkRepo, revision, cleanup } from "./fork-policy.js";
 
 export function summarize(s: Shift, now = Date.now()) {
   const last = s.cycles.at(-1);
@@ -91,9 +91,9 @@ export function snapshot(root = "runs") {
     )
     .flatMap((key) => {
       const info = JSON.parse(read(join(dir, key, "verified.json")));
-      const locale = forkLocale(info.issue);
+      const rule = cleanup(info.issue);
       if (
-        !locale ||
+        !rule ||
         info.issue.key !== key ||
         info.revision !== revision ||
         info.verdict !== "APPROVE"
@@ -108,7 +108,10 @@ export function snapshot(root = "runs") {
       return [
         {
           key,
-          locale,
+          locale:
+            rule.symbol === "parseInt" ? rule.subject.split(" ")[0] : undefined,
+          subject: rule.subject,
+          symbol: rule.symbol,
           number,
           file: info.issue.file,
           line: info.issue.line,

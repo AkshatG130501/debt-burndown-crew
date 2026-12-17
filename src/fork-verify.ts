@@ -21,6 +21,7 @@ const locales = Object.keys(examplesByLocale);
 const modules = locales.map(
   (locale) => "src/locale/" + locale + "/_lib/match/index.ts",
 );
+modules.push("src/_lib/tp/index.ts");
 function invoke(
   cwd: string,
   bin: string,
@@ -83,6 +84,8 @@ export function verifyCore(cwd: string, dir: string, end: number) {
       "--skipLibCheck",
       "--target",
       "es2022",
+      "--lib",
+      "esnext,dom",
       "--module",
       "nodenext",
       "--allowImportingTsExtensions",
@@ -107,6 +110,20 @@ export function verifyCore(cwd: string, dir: string, end: number) {
     out.push([locale,input,result]);
   }
  }
+ // Force the documented RangeError path without requiring native Temporal.
+ globalThis.Temporal={Instant:{fromEpochMilliseconds(){throw new RangeError()}}};
+ const {toTpInstant}=await import("./src/_lib/tp/index.ts");
+ class CustomDate extends Date {}
+ for(const date of [new Date(0),new CustomDate(NaN),0,"invalid"]){
+   const [instant,invalid]=toTpInstant(date);
+   assert.equal(instant,null);
+   assert.ok(invalid instanceof Date && Number.isNaN(invalid.getTime()));
+   assert.equal(invalid instanceof CustomDate,date instanceof CustomDate);
+   out.push(["invalid",invalid.constructor.name,invalid.toString()]);
+ }
+ const [,custom]=toTpInstant(0,{in:value=>new CustomDate(value)});
+ assert.ok(custom instanceof CustomDate && Number.isNaN(custom.getTime()));
+ out.push(["context",custom.toString()]);
  console.log(JSON.stringify(out));`,
     ],
     "ordinals.json",
@@ -125,6 +142,7 @@ export function verifyCore(cwd: string, dir: string, end: number) {
       "--coverage.include=src/locale/{" +
         locales.join(",") +
         "}/_lib/match/index.ts",
+      "--coverage.include=src/_lib/tp/index.ts",
       "--coverage.reporter=json-summary",
       "--coverage.reportsDirectory=" + coverage,
       "--reporter=json",
@@ -171,7 +189,7 @@ export function compare(
   after: ReturnType<typeof verifyCore>,
 ) {
   if (before.examples !== after.examples)
-    throw Error("Ordinal behavior changed");
+    throw Error("Direct behavior changed");
   if (JSON.stringify(before.outcomes) !== JSON.stringify(after.outcomes))
     throw Error("Test set or outcomes changed");
   if (
