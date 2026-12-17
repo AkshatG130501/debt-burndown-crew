@@ -1,3 +1,8 @@
+import {
+  waitForResume,
+  waitBetweenStages,
+  diagnostic,
+} from "./worker-controls.js";
 import { cleanup } from "./fork-policy.js";
 import { Ledger } from "./ledger.js";
 import {
@@ -6,6 +11,7 @@ import {
   readFileSync,
   readdirSync,
   writeFileSync,
+  rmSync,
 } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -70,7 +76,9 @@ async function cycle(s: Shift) {
       if (existing(i).length) occupied.add(i.file);
     }
   }
-  const queue = candidates(issues, open, occupied);
+  const queue = candidates(issues, open, occupied).filter(
+    (i) => ledger.get(i)?.phase !== "failed",
+  );
   const slots = Math.max(0, cap - ledger.claims);
   const retry = queue.filter(claimed);
   const fresh = queue.filter((i) => !claimed(i));
@@ -116,7 +124,10 @@ async function cycle(s: Shift) {
   await execute(
     report.tasks.map((t) => t.issue),
     {
-      check,
+      check: async () => {
+        await waitForResume(dir, end);
+        check();
+      },
       ready,
       remaining,
       hasProposal: (i) => existsSync(join(dir, i.key, "line.txt")),
@@ -140,7 +151,9 @@ async function cycle(s: Shift) {
         check();
         claim(issue);
         try {
-          buildCandidate(issue, before, end, ledger);
+          buildCandidate(issue, before, end, ledger, () =>
+            waitBetweenStages(dir, end),
+          );
         } catch (e) {
           if (ledger.get(issue)?.phase === "building")
             ledger.record(issue, "failed");
@@ -148,7 +161,7 @@ async function cycle(s: Shift) {
           event(
             "verifier",
             "stopped",
-            "Candidate blocked before publication",
+            "Candidate blocked · " + diagnostic(e),
             issue.key,
           );
           throw e;
@@ -166,10 +179,13 @@ async function cycle(s: Shift) {
 function claim(i: Issue) {
   ledger.claim(i, cap);
 }
+const pidFile = join(dir, "worker.pid");
 try {
+  if (live) writeFileSync(pidFile, String(process.pid));
   checkAccount();
   let index = -1;
   do {
+    if (live) await waitForResume(dir, end);
     const s = readShift();
     if (s.id !== id) throw Error("Wrong shift");
     if (s.cycles.filter((c) => c.ended).at(-1)?.index !== index)
@@ -191,12 +207,12 @@ try {
       : "Preview finished · no model calls or GitHub writes",
   );
 } catch (e) {
-  event(
-    "reporter",
-    "stopped",
-    "Autonomous pass paused · inspect local terminal",
-  );
+  event("reporter", "stopped", "Autonomous pass stopped · " + diagnostic(e));
   throw e;
 } finally {
-  ledger.close();
+  try {
+    if (live) rmSync(pidFile, { force: true });
+  } finally {
+    ledger.close();
+  }
 }

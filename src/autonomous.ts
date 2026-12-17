@@ -32,7 +32,7 @@ export function candidates(
 }
 
 export type Hooks = {
-  check: () => void;
+  check: () => void | Promise<void>;
   current: () => Promise<Issue[]>;
   ready: (i: Issue) => boolean;
   remaining: () => number;
@@ -49,12 +49,12 @@ export async function execute(tasks: Issue[], hooks: Hooks) {
   )
     throw Error("Invalid autonomous queue");
   for (const issue of tasks) {
-    hooks.check();
+    await hooks.check();
     const fresh = async () => {
       const live = await hooks.current();
       if (!live.some((i) => JSON.stringify(i) === JSON.stringify(issue)))
         throw Error("Finding changed");
-      hooks.check();
+      await hooks.check();
     };
     await fresh();
     if (!hooks.ready(issue)) {

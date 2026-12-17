@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -6,11 +6,11 @@ import { playgroundSort, type Issue } from "./triage.js";
 
 export type Model = (prompt: string) => string;
 
-export function tirion(prompt: string) {
+export function tirion(prompt: string, onUsage?: (line: string) => void) {
   const cwd = mkdtempSync(join(tmpdir(), "burndown-model-"));
   const { HOME, PATH, TMPDIR, LANG } = process.env;
   try {
-    return execFileSync(
+    const result = spawnSync(
       "tirion",
       [
         "--ephemeral",
@@ -33,9 +33,23 @@ export function tirion(prompt: string) {
         input: prompt,
         timeout: 120000,
         maxBuffer: 65536,
-        stdio: ["pipe", "pipe", "inherit"],
+        stdio: ["pipe", "pipe", "pipe"],
       },
-    ).trim();
+    );
+    if (result.stderr) {
+      process.stderr.write(result.stderr);
+      for (const line of result.stderr.split("\n")) {
+        if (
+          /^tirion: completed .* output tokens, \$[0-9.]+, session sess_[\w-]+$/.test(
+            line,
+          )
+        )
+          onUsage?.(line);
+      }
+    }
+    if (result.error || result.status !== 0)
+      throw Error("Tirion invocation failed");
+    return result.stdout.trim();
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

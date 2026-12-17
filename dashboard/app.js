@@ -1,3 +1,4 @@
+let chosen;
 const $ = (id) => document.getElementById(id);
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -120,7 +121,7 @@ function feed() {
       .join("") || empty("No activity recorded.");
 }
 function draw() {
-  view = ["activity", "pulls"].includes(location.hash.slice(1))
+  view = ["activity", "pulls", "workflow"].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "overview";
   document.body.className = view;
@@ -130,6 +131,7 @@ function draw() {
   document.querySelector("h1").textContent = {
     overview: "Agent activity",
     activity: "Activity log",
+    workflow: "Fix workflow",
     pulls: "Pull requests",
   }[view];
   $("feed").querySelector("h2").textContent =
@@ -137,9 +139,16 @@ function draw() {
   $("pulls").querySelector("h2").textContent =
     view === "pulls" ? "Recorded fixes" : "Pull requests";
   if (!data) return;
+  for (const d of data.drafts) {
+    if (d.locale)
+      d.subject =
+        new Intl.DisplayNames(["en"], { type: "language" }).of(d.locale) +
+        " ordinal matching";
+  }
   $("repo").innerHTML = icon("branch") + esc(data.repo);
   $("repo").href = "https://github.com/" + data.repo;
   $("hero").innerHTML = hero(data.shift);
+  renderFlow();
   const selected = $("filter").value;
   $("filter").innerHTML =
     '<option value="">All agents</option>' +
@@ -169,6 +178,24 @@ function draw() {
 const dialog = document.querySelector("dialog");
 $("close").onclick = () => dialog.close();
 document.querySelector("main").onclick = (ev) => {
+  const action = ev.target.closest("[data-action]");
+  if (action) {
+    sendControl(action);
+    return;
+  }
+  const task = ev.target.closest("[data-task]");
+  if (task) {
+    chosen = task.dataset.task;
+    renderFlow();
+    return;
+  }
+  const stage = ev.target.closest("[data-stage]");
+  if (stage) {
+    $("filter").value = stage.dataset.stage;
+    location.hash = "activity";
+    feed();
+    return;
+  }
   const row = ev.target.closest("[data-event],[data-pr]");
   if (!row) return;
   const e = data.events[row.dataset.event],
@@ -185,6 +212,7 @@ document.querySelector("main").onclick = (ev) => {
     (d
       ? `<h2>${esc(d.subject ?? d.locale + " ordinal matching")}</h2><p>${esc(d.rule)} · Replace ${esc(d.symbol ?? "parseInt")} with Number.${esc(d.symbol ?? "parseInt")}</p><p>${esc(d.file)}#L${num(d.line)}</p><p>${num(d.passed)} tests passed · ${num(d.pending)} pending<br>${d.cases ? num(d.cases) + " behavior checks matched<br>" : ""}Tirion review approved · ${esc(d.sha.slice(0, 7))}<br>PR quality gate unverified</p>${d.number ? `<a target="_blank" rel="noreferrer" href="https://github.com/${data.repo}/pull/${d.number}">View PR #${d.number} on GitHub ↗</a>` : ""}<a target="_blank" rel="noreferrer" href="https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=${encodeURIComponent(d.key)}">View SonarQube finding ↗</a>`
       : "");
+  if (d) $("detail").insertAdjacentHTML("beforeend", evidence(d));
   dialog.showModal();
 };
 $("filter").onchange = feed;
@@ -223,3 +251,123 @@ async function refresh() {
 $("refresh").onclick = refresh;
 refresh();
 setInterval(refresh, 5000);
+
+function evidence(d) {
+  const rows = data.events.filter((e) => e.issueId === d.key).reverse();
+  const timeline = rows
+    .map(
+      (e) =>
+        `<li><time>${time(e.timestamp, true)}</time><b>${esc(agentName(e.agent))}</b><span>${esc(e.status)}</span></li>`,
+    )
+    .join("");
+  return `<div class="proof"><h3>Code change · line ${num(d.line)}</h3>${d.diff ? `<pre><code class="minus">− ${esc(d.diff.before)}</code><code class="plus">+ ${esc(d.diff.after)}</code></pre>` : empty("Diff unavailable in the local checkout.")}<h3>Task timeline</h3><ol>${timeline || empty("No task events saved.")}</ol></div>`;
+}
+function renderFlow() {
+  const { worker: w, usage: u, limits: l } = data;
+  const stages = [
+    "scout",
+    "triager",
+    "planner",
+    "fixer",
+    "verifier",
+    "critic",
+    "publisher",
+  ];
+  const label = w.paused ? "Pause requested" : w.status;
+  const budget =
+    data.calls >= data.limit
+      ? "Call limit reached"
+      : !l.spendCents || !l.maxCallCents
+        ? "Paid calls disabled"
+        : w.reserved + l.maxCallCents > l.spendCents
+          ? "Spend limit reached"
+          : "Within budget";
+  const cents = (n) => "$" + (n / 100).toFixed(2);
+  const track = stages
+    .map((k) => {
+      const e = data.events.find((x) => x.agent === k);
+      const current =
+        e &&
+        w.status === "Running" &&
+        e.status === "working" &&
+        data.events.find((x) => stages.includes(x.agent)) === e;
+      return `<button class="stage ${current ? "current" : ""}" data-stage="${k}" ${e ? "" : "disabled"}><span class="icon ${k}">${icon(k)}</span><span><b>${agentName(k)}</b><small>${e ? time(e.timestamp, true) : "No events"}</small></span></button>`;
+    })
+    .join("");
+  $("flow").innerHTML =
+    `<div class="flowhead"><h2>Autonomous fixer</h2><span class="badge">${w.paused && w.status !== "Running" ? "Paused" : label}</span><small>${budget}</small>${view === "overview" ? '<a href="#workflow">Inspect workflow →</a>' : `<button class="control" data-action="${w.paused ? "resume" : "pause"}">${w.paused ? "Resume worker" : "Pause worker"}</button>`}</div>
+ <div class="stages">${track}</div>
+ ${view === "workflow" ? `<div class="explain">Each stage shows its latest local event. Select one to inspect the log. ${w.paused ? "The worker waits at its next checkpoint. The deadline still applies." : "Pausing takes effect between steps."} Resuming an idle worker permits the next run. The monitor stays independent.</div>` : ""}`;
+  if (view !== "workflow") return;
+  const tasks = [...data.drafts].sort((a, b) => b.number - a.number);
+  let active = tasks.find((d) => d.key === chosen) ?? tasks[0];
+  const taskList = tasks
+    .map(
+      (d) =>
+        `<button class="task ${d === active ? "chosen" : ""}" aria-pressed="${d === active}" data-task="${esc(d.key)}"><span class="icon">${icon("publisher")}</span><span class="copy"><b>${esc(d.subject)}</b><p>${d.number ? "Draft #" + d.number : "Local"} · ${esc(d.sha.slice(0, 7))}</p></span></button>`,
+    )
+    .join("");
+  const diagnostics = w.tasks
+    .filter((t) => t.phase !== "draft")
+    .map(
+      (t) =>
+        `<div class="diagnosis"><b>${esc(t.key)} · ${esc(t.phase)}</b><p>${num(t.attempts)} attempts · ${esc({ failed: "Build stopped. Inspect the verification evidence before retrying.", creating: "PR result uncertain. Run fork:recover to reconcile GitHub.", queued: "Retry queued for the next authorized worker pass.", pushing: "Check the remote branch before resuming." }[t.phase] ?? "Waiting for the next verified step.")}</p>${t.phase === "failed" && t.managed ? `<button class="control" data-action="retry/${esc(t.key)}">Queue retry</button>` : ""}</div>`,
+    )
+    .join("");
+  const history = [
+    ...w.history.map((h) => ({
+      timestamp: h.at,
+      message:
+        (tasks.find((d) => d.key === h.key)?.subject ?? h.key) +
+        " · " +
+        h.phase,
+    })),
+    ...data.events.filter(
+      (e) =>
+        e.agent === "recovery" ||
+        ["retry", "error", "stopped", "incomplete"].includes(e.status),
+    ),
+  ].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  $("workbench").innerHTML =
+    `<article class="usage"><div class="row"><h2>Tirion usage</h2><small>${num(u.reported)} recorded sessions</small></div><div class="stats">
+ ${[
+   ["Model calls", num(data.calls) + " / " + num(data.limit)],
+   [
+     "Input / output tokens",
+     u.reported ? num(u.input) + " / " + num(u.output) : "Unknown",
+   ],
+   ["Reported cost", u.reported ? cents(u.cents) : "Unknown"],
+   ["Reserved / limit", cents(w.reserved) + " / " + cents(l.spendCents)],
+ ]
+   .map(([a, b]) => `<div class="stat"><b>${a}</b><strong>${b}</strong></div>`)
+   .join("")}
+ </div><div class="explain">Costs come from local Tirion completion logs. Reservations use the configured per-call ceiling. ${l.spendCents && l.maxCallCents ? "" : "New paid calls are disabled."}</div></article>
+ <div class="inspection"><article><div class="row"><h2>Verified tasks</h2><span class="badge">${tasks.length}</span></div>${taskList || empty("No verified tasks yet.")}</article>
+ <article class="taskDetail">${active ? `<div class="row"><h2>${esc(active.subject)}</h2>${active.number ? `<a href="https://github.com/${data.repo}/pull/${active.number}" target="_blank" rel="noreferrer">PR #${active.number} ↗</a>` : ""}</div><p class="path">${esc(active.file)} · ${esc(active.sha.slice(0, 7))}</p>${evidence(active)}` : empty("Waiting for local verification.")}</article></div>
+ <article><div class="row"><h2>Recovery & diagnostics</h2><small>${w.tasks.length} ledger tasks</small></div>${diagnostics || '<div class="explain">No outstanding ledger failures.</div>'}<div class="history">${history.map((e) => `<div><time>${new Date(e.timestamp).toLocaleString()}</time><span>${esc(e.message)}</span></div>`).join("")}</div></article>`;
+}
+async function sendControl(button) {
+  const action = button.dataset.action;
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/worker/" + action, {
+      method: "POST",
+      headers: { "X-Night-Shift": "worker" },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!response.ok) throw Error();
+    $("notice").textContent =
+      action === "pause"
+        ? "Pause saved for the next checkpoint."
+        : action === "resume"
+          ? "Pause cleared. No new process was launched."
+          : "Retry queued. All worker limits still apply.";
+    previous = null;
+    await refresh();
+  } catch {
+    $("notice").textContent =
+      "Could not confirm this change. Refresh to check the worker state.";
+  } finally {
+    button.disabled = false;
+  }
+}

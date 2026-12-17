@@ -1,3 +1,33 @@
+import { usage } from "./usage.js";
+import { readWorker } from "./worker-controls.js";
+import { execFileSync } from "node:child_process";
+import { verifyReplacement, parseLimits } from "./fork-policy.js";
+import type { Issue } from "./triage.js";
+const diffs = new Map<string, { before: string; after: string }>();
+function diff(issue: Issue, sha: string) {
+  if (!/^[0-9a-f]{40}$/.test(sha)) return null;
+  const key = sha + ":" + issue.file + ":" + issue.line;
+  if (diffs.has(key)) return diffs.get(key);
+  try {
+    const read = (ref: string) =>
+      execFileSync("git", ["show", ref + ":" + issue.file], {
+        cwd: "../date-fns",
+        encoding: "utf8",
+        timeout: 2500,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    const source = read(revision),
+      updated = read(sha);
+    const before = source.split("\n")[issue.line - 1],
+      after = updated.split("\n")[issue.line - 1];
+    if (verifyReplacement(issue, source, after.trim()) !== updated) return null;
+    const result = { before: before.trim(), after: after.trim() };
+    diffs.set(key, result);
+    return result;
+  } catch {
+    return null;
+  }
+}
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Shift } from "./monitor.js";
@@ -117,6 +147,7 @@ export function snapshot(root = "runs") {
           line: info.issue.line,
           rule: info.issue.rule,
           sha: info.sha,
+          diff: diff(info.issue, info.sha),
           passed: info.passed,
           pending: info.pending,
           cases: info.cases,
@@ -143,14 +174,22 @@ export function snapshot(root = "runs") {
           }
         })
     : [];
+  const limits = parseLimits(JSON.parse(read("fork-limits.json")));
+  const worker = readWorker(dir, limits.maxCallCents);
   return {
+    worker,
+    usage: usage(root),
+    limits,
     shift,
     repo: forkRepo,
     drafts,
     events: [...events, ...(shift?.events ?? [])].sort(
       (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp),
     ),
-    calls: names.filter((n) => /^request-\d+$/.test(n)).length,
-    limit: JSON.parse(read("fork-limits.json")).modelCalls,
+    calls: Math.max(
+      worker.calls,
+      names.filter((n) => /^request-\d+$/.test(n)).length,
+    ),
+    limit: limits.modelCalls,
   };
 }

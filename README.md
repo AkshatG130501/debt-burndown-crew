@@ -179,7 +179,7 @@ Run `npm run dashboard` from the crew directory and open http://127.0.0.1:4173. 
 
 The browser reads a local snapshot every five seconds. The sync indicator describes that connection. Monitor status is inferred from the latest shift checkpoint and schedule. A missing update more than one minute past the expected check is marked stale. File counts deduplicate paths at the current revision. Gate results and open findings come from the latest completed cycle.
 
-Use Activity log to filter by agent and open individual events. The feed combines the newest overnight shift with the pinned fork pilot, which runs separately. Pull requests shows saved verification and publication receipts. Follow the links to GitHub for current review status and SonarQube for findings. The server binds only to loopback and does not call a model, poll external APIs or modify runs.
+Use Activity log to filter by agent and open individual events. The feed combines the newest overnight shift with the pinned fork pilot, which runs separately. Pull requests shows saved verification and publication receipts. Follow the links to GitHub for current review status and SonarQube for findings. The server binds only to loopback. It reads local evidence and accepts the Phase 4C worker controls described below.
 
 ## Phase 4A autonomous fork worker
 
@@ -213,3 +213,17 @@ The fork limits file controls model requests and local cost reservations. The de
 The additional S7773 cleanup qualifies only the NaN argument on line 52 of pkgs/core/src/_lib/tp/index.ts at the pinned revision. The direct checks cover 55 parsing inputs and five invalid-date cases. The latter simulate Temporal throwing RangeError, including custom date constructors. No remote quality claim follows from local checks alone.
 
 Run `node --import tsx --test tests/recovery.test.ts` for offline forced-exit, reconciliation, spending and scope checks. They use disposable SQLite databases and simulated PR responses.
+
+## Phase 4C workflow dashboard
+
+Run `npm run dashboard` and open [Workflow](http://127.0.0.1:4173/#workflow). The overview and workflow tabs show each stage’s latest event across passes. Select a stage for its activity log or choose a verified task for a chronological timeline and a before-and-after diff. The dashboard reads the pinned source and candidate commits from the sibling date-fns clone and validates the permitted replacement before displaying it. Missing commits leave the diff unavailable.
+
+The usage panel counts distinct Tirion session IDs in the two historical fork logs and the private fork usage log. Costs are rounded amounts reported by the CLI. Missing completion lines can leave totals incomplete. SQLite reservations and configured limits are displayed separately. Recovery history includes recent ledger transitions and recorded stops, retries and errors.
+
+The local dashboard accepts same-origin control requests. It never starts a worker or publishes a PR.
+
+- **Pause worker** persists a pause for the autonomous draft worker at its next checkpoint. In-flight commands finish and the original deadline stays in force. The overnight monitor and manual commands continue independently.
+- **Resume worker** clears the pause. If the process has exited, a new authorized CLI invocation is needed.
+- **Queue retry** is available for a failed autonomous build with no recorded commit or PR. It changes the ledger state to queued. The next authorized pass still requires a fresh eligible finding, available budget, valid receipts and passing checks. A retry cannot clear a review rejection, uncertain model response, failure cap or publication conflict.
+
+Use `node --import tsx --test tests/worker-controls.test.ts` to exercise these local controls with disposable ledgers.

@@ -115,7 +115,9 @@ function reserve(deadline: number, prompt: string, ledger: Ledger) {
   if (Date.now() + 120000 > deadline)
     throw Error("Insufficient time for model call");
   ledger.reserve(limits);
-  return tirion(prompt);
+  return tirion(prompt, (line) =>
+    appendFileSync(join(pilot, "usage.log"), line + "\n", { mode: 0o600 }),
+  );
 }
 
 export function buildCandidate(
@@ -123,6 +125,7 @@ export function buildCandidate(
   before: ReturnType<typeof verifyCore>,
   end: number,
   ledger: Ledger,
+  boundary: () => void = () => {},
 ) {
   const rule = cleanup(issue);
   if (!rule) throw Error("Unsupported task");
@@ -141,6 +144,7 @@ export function buildCandidate(
       source !== git(root, "show", revision + ":" + issue.file)
     )
       throw Error("Unexpected file content");
+    boundary();
     log("fixer", "working", issue.file);
     const line = source.split("\n")[issue.line - 1].trim();
     const replacement = once(path, "line.txt", () =>
@@ -155,6 +159,7 @@ export function buildCandidate(
     );
     const updated = verifyReplacement(issue, source, replacement);
     writeFileSync(file, updated);
+    boundary();
     log(
       "verifier",
       "working",
@@ -177,6 +182,7 @@ export function buildCandidate(
         after.cases +
         " matching cases",
     );
+    boundary();
     log("critic", "working", "Separate Tirion review");
     const verdict = once(path, "critic.txt", () =>
       review(source, updated, model),

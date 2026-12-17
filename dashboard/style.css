@@ -539,3 +539,289 @@ body:not(.overview) .grid {
 .context {
   display: none;
 }
+.workflow .grid,
+.activity #flow,
+.pulls #flow,
+body:not(.workflow) #workbench,
+body:not(.workflow) #notice {
+  display: none;
+}
+#flow,
+#workbench {
+  margin-top: 22px;
+}
+.flowhead,
+.stages,
+.stage,
+.task,
+.proof li,
+.history > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.flowhead {
+  padding: 18px 22px 8px;
+  flex-wrap: wrap;
+}
+.flowhead a,
+.taskDetail a {
+  color: var(--accent);
+  font-size: 13px;
+  margin-left: auto;
+}
+.control {
+  padding: 9px 14px;
+  color: #ddd4ff;
+  border: 1px solid #67549e;
+  border-radius: 8px;
+  background: #32294d;
+  font-size: 13px;
+  margin-left: auto;
+}
+.control:hover {
+  background: #49396c;
+}
+#notice:not(:empty) {
+  padding: 14px 0 0;
+  color: var(--green);
+}
+.stages {
+  padding: 12px 18px 18px;
+  justify-content: space-between;
+  gap: 0;
+}
+.stage {
+  border-radius: 10px;
+  text-align: left;
+  padding: 7px;
+  position: relative;
+  gap: 9px;
+}
+.stage:not(:last-child):after {
+  content: "›";
+  position: absolute;
+  right: -1.4vw;
+  color: #74708c;
+  font-size: 19px;
+}
+.stage.current {
+  box-shadow: 0 0 0 1px var(--green);
+}
+.stage b,
+.task b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.stage small {
+  display: block;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.explain,
+.diagnosis,
+.path {
+  padding: 14px 22px;
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#workbench,
+.inspection {
+  display: grid;
+  gap: 22px;
+}
+.inspection {
+  grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr);
+  align-items: start;
+}
+.usage strong {
+  font-size: 22px;
+}
+.task {
+  padding: 17px 20px;
+  text-align: left;
+  width: 100%;
+  border-left: 3px solid transparent;
+}
+.task.chosen {
+  background: #ab93ff12;
+  border-color: var(--accent);
+}
+.taskDetail .path {
+  border: none;
+  padding-bottom: 0;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.taskDetail .proof {
+  padding: 0 22px 20px;
+}
+.proof h3 {
+  font-size: 14px;
+  margin: 20px 0 12px;
+}
+.proof pre {
+  font:
+    13px/1.65 ui-monospace,
+    monospace;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.proof code {
+  display: block;
+  padding: 8px 12px;
+}
+.minus {
+  color: #ffadb5;
+  background: #ff697a12;
+}
+.plus {
+  color: #85edca;
+  background: #43da9f10;
+}
+.proof ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.proof li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.proof li:before {
+  content: "";
+  border-radius: 50%;
+  background: var(--accent);
+  width: 6px;
+  height: 6px;
+}
+.proof li span {
+  margin-left: auto;
+  color: var(--muted);
+}
+.history {
+  max-height: 260px;
+  overflow: auto;
+}
+.history > div {
+  padding: 13px 22px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.history time {
+  width: 185px;
+  flex: none;
+}
+.diagnosis p {
+  margin: 6px 0;
+}
+dialog {
+  width: min(640px, 95%);
+}
+@media (max-width: 1100px) {
+  .stage {
+    flex-direction: column;
+    text-align: center;
+  }
+  .stage:not(:last-child):after {
+    right: -2vw;
+    top: 30%;
+  }
+  .usage strong {
+    font-size: 18px;
+  }
+}
+@media (max-width: 830px) {
+  nav {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .inspection {
+    grid-template-columns: 1fr;
+  }
+  .usage .stats {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 20px;
+  }
+  .flowhead {
+    padding: 16px;
+  }
+  .stage:not(:last-child):after {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .stages {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 8px;
+  }
+  .stage {
+    gap: 5px;
+    padding: 6px 0;
+  }
+  .stage small {
+    font-size: 11px;
+  }
+  .stage b {
+    font-size: 12px;
+  }
+  .flowhead small {
+    order: 4;
+    width: 100%;
+  }
+  .flowhead a {
+    font-size: 12px;
+  }
+  .flowhead {
+    gap: 7px;
+  }
+  .history > div {
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
+  }
+  .control {
+    padding: 7px 9px;
+  }
+  .taskDetail .proof {
+    padding: 0 14px 14px;
+  }
+  .taskDetail .row {
+    flex-wrap: wrap;
+  }
+  .task {
+    padding: 12px;
+  }
+  .explain {
+    padding: 12px 14px;
+  }
+  #workbench,
+  .inspection {
+    gap: 14px;
+  }
+  nav {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .usage strong {
+    font-size: 16px;
+  }
+  #flow,
+  #workbench {
+    margin-top: 14px;
+  }
+}
+.task .copy b {
+  text-transform: none;
+}

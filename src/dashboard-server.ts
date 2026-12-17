@@ -1,3 +1,6 @@
+import { controls } from "./worker-controls.js";
+import { revision } from "./fork-policy.js";
+import { join } from "node:path";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { snapshot } from "./dashboard.js";
@@ -19,6 +22,27 @@ createServer((req, res) => {
     req.headers.host !== "localhost:" + port
   )
     return res.writeHead(403).end();
+  if (req.method === "POST") {
+    if (
+      req.headers.origin !== "http://" + req.headers.host ||
+      req.headers["x-night-shift"] !== "worker"
+    )
+      return res.writeHead(403).end();
+    const route = /^\/api\/worker\/(pause|resume|retry\/([\w-]+))$/.exec(
+      req.url ?? "",
+    );
+    if (!route) return res.writeHead(404).end();
+    try {
+      controls(
+        join("runs", "fork-pilot", revision),
+        route[2] ? "retry" : route[1],
+        route[2],
+      );
+      return res.writeHead(204).end();
+    } catch {
+      return res.writeHead(409).end("Worker state changed");
+    }
+  }
   if (req.method !== "GET") return res.writeHead(405).end();
   try {
     const asset = assets.get(req.url ?? "");

@@ -12,6 +12,7 @@ import { forkRepo, revision, branchFor } from "./fork-policy.js";
 import type { Issue } from "./triage.js";
 
 export type Phase =
+  | "queued"
   | "building"
   | "failed"
   | "verified"
