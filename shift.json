@@ -1,0 +1,9 @@
+{
+  "minutes": 370,
+  "interval": 10,
+  "maxReads": 800,
+  "retries": 2,
+  "failureLimit": 2,
+  "cooldown": 3,
+  "maxTasks": 3
+}

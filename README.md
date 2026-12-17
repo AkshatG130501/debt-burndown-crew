@@ -135,3 +135,21 @@ Score: 82%
 - Operate: ready. Workflow/run trace receipt exists
 - Learn: ready. Learning signals remain supervised or explicitly disabled
 - Ship: needs_review. Development release record exists and production promotion remains gated
+
+## Overnight monitoring
+
+Run from this checkout after installing dependencies. Choose a new run ID for a new shift. Use the same ID with identical settings to resume within the original deadline.
+
+```sh
+npm run night -- shift-01
+# Optional start time within 24 hours, expressed as an ISO timestamp
+npm run night -- shift-02 shift.json "$(node -p 'new Date(Date.now()+3600000).toISOString()')"
+```
+
+The monitor uses public GET requests only. It never executes target code, calls a model, publishes a branch or merges. Keep the runner powered, awake and online. The CLI must remain running. A restart uses the saved deadline and read count. Interrupted checks are marked incomplete, and the next check resumes from the last completed file batch. The dashboard reports gaps. Elapsed time alone is not proof of six uninterrupted hours.
+
+The default shift.json requests 370 minutes with 10-minute polls, 800 HTTP attempts including retries and three inspection tasks per project per poll. A transient failure gets up to two retries. Two consecutive failed checks pause that source for three cycles. These limits apply to monitoring. The explicit playground fix command is separate.
+
+Each cycle checks the crew and playground main gates, playground PR #1 and the date-fns fork's maintainability backlog. Date-fns metrics are read in path order in non-overlapping batches per revision. New revisions restart file coverage. The agent workflow triages findings for the current batch, retaining the original monorepo paths. Numeric conversions that could change coercion require human review. There is no automated fork editing. The dashboard distinguishes SonarQube's current open count from cumulative batch decisions. Remediation estimates do not represent savings.
+
+Open runs/night-<id>/morning.html for the live report. The private folder also holds shift.json, events.jsonl and per-cycle Omega checkpoints under checks/. Review evidence before sharing. A missing PR gate or uncomputed main gate is never a pass.

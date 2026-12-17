@@ -44,7 +44,9 @@ export function tirion(prompt: string) {
 export function propose(source: string, issue: Issue, model: Model) {
   const goal = playgroundSort(issue)
     ? "Replace only the target .sort() with an explicit ascending UTF-16 code-unit comparator. Use parameter names a, b and subtract the Number conversion of a < b from the Number conversion of a > b. Keep the entire return on its existing line. No localeCompare."
-    : "Remove only the specified unused named Node import line.";
+    : issue.rule === "typescript:S7772"
+      ? "Prefix only the indicated static path or util module specifier with node:. Keep its quotes and formatting."
+      : "Remove only the specified unused named Node import line.";
   const answer = model(
     "Produce a minimal TypeScript patch. " +
       goal +

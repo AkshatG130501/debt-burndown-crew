@@ -168,7 +168,7 @@ export function build(issue: Issue, model: Model, dir: string) {
         cwd,
         "commit",
         "-qm",
-        "Make pending path ordering explicit (" + issue.key + ")",
+        "Address " + issue.rule + " (" + issue.key + ")",
       );
       git(cwd, "branch", branch, "HEAD");
     }
@@ -177,6 +177,7 @@ export function build(issue: Issue, model: Model, dir: string) {
       sha: git(cwd, "rev-parse", branch),
       base,
       issue: issue.key,
+      rule: issue.rule,
     };
   });
 }
@@ -227,7 +228,7 @@ export function publish(result: ReturnType<typeof build>) {
     branch,
     "--draft",
     "--title",
-    "Make pending review path ordering explicit",
+    "Address " + result.rule + " in review summary",
     "--body",
     [
       "Addresses SonarQube finding " +

@@ -48,19 +48,38 @@ export function playgroundSort(issue: Issue) {
   );
 }
 
-function skipReason(issue: Issue, playground: boolean): string | undefined {
+function skipReason(
+  issue: Issue,
+  playground: boolean,
+  monorepo: boolean,
+): string | undefined {
   if (playground && playgroundSort(issue)) return undefined;
   if (issue.kind !== "CODE_SMELL") return "Not a CODE_SMELL";
-  if (issue.rule !== "typescript:S1128") return "Not an unused-import rule";
+  if (monorepo && issue.rule === "typescript:S7773") {
+    if (/Number\.is(NaN|Finite)/.test(issue.message))
+      return "Human review: coercion behavior may change";
+    if (!/Number\.(NaN|parseInt|parseFloat)\x60/.test(issue.message))
+      return "Human review: inspect numeric semantics";
+    if (issue.line < 1 || !severities.includes(issue.severity))
+      return "Missing location or severity";
+    const relative = issue.file.replace(/^pkgs\/core\/src\//, "src/");
+    if (relative.endsWith(".tp.ts")) return "Template: edit at source only";
+    return pathReason(relative);
+  }
+  if (!["typescript:S1128", "typescript:S7772"].includes(issue.rule))
+    return "Rule outside cleanup policy";
   if (issue.line < 1) return "Missing source line";
   if (!severities.includes(issue.severity)) return "Unknown severity";
-  return pathReason(issue.file);
+  return pathReason(
+    monorepo ? issue.file.replace(/^pkgs\/core\/src\//, "src/") : issue.file,
+  );
 }
 
 // Eligibility permits inspection only, never automatic modification.
 export function triage(
   issues: Issue[],
   playground = false,
+  monorepo = false,
 ): {
   eligible: Issue[];
   skipped: { key: string; reason: string }[];
@@ -68,7 +87,7 @@ export function triage(
   const eligible: Issue[] = [];
   const skipped: { key: string; reason: string }[] = [];
   for (const issue of issues) {
-    const reason = skipReason(issue, playground);
+    const reason = skipReason(issue, playground, monorepo);
     if (reason !== undefined) skipped.push({ key: issue.key, reason });
     else eligible.push(issue);
   }

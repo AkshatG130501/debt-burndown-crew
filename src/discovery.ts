@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
-import { project as defaultProject, scout } from "./scout.js";
+import { fork, project as defaultProject, scout } from "./scout.js";
 import { triage, plan, type Issue } from "./triage.js";
 
 export type Report = ReturnType<typeof plan> & {
@@ -138,6 +138,7 @@ export async function discover(
     triage(
       args.issues as unknown as Issue[],
       project === "AkshatG130501_debt-burndown-playground",
+      project === fork,
     ),
   );
   register("planner", async (args) => {

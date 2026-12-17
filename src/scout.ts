@@ -1,8 +1,8 @@
 import type { Issue } from "./triage.js";
 
 export const project = "AkshatG130501_debt-burndown-crew";
+export const fork = "AkshatG130501_date-fns";
 const organization = "akshatg130501";
-const pageSize = 100;
 
 function record(x: unknown): Record<string, unknown> {
   if (!x || typeof x !== "object" || Array.isArray(x))
@@ -52,12 +52,14 @@ export async function scout(
   request = fetch,
   target = project,
 ): Promise<Issue[]> {
+  const pageSize = target === fork ? 500 : 100;
   const issues = new Map<string, Issue>();
   let total: number | undefined;
   for (let page = 1; page <= 100; page++) {
     const params = new URLSearchParams({
       organization,
       componentKeys: target,
+      ...(target === fork ? { types: "CODE_SMELL" } : {}),
       branch: "main",
       resolved: "false",
       ps: String(pageSize),

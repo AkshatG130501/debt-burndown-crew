@@ -121,9 +121,38 @@ export function checkPatch(
     expected = lines.join("\n");
   } else {
     if (!triage([issue]).eligible.length) throw Error("Outside cleanup policy");
-    expected = removeCandidate(source, issue.line);
+    expected =
+      issue.rule === "typescript:S7772"
+        ? prefixBuiltin(source, issue.line)
+        : removeCandidate(source, issue.line);
   }
   if (proposed !== expected || proposed === source)
     throw Error("Patch outside permitted edit");
   return proposed;
+}
+
+// Restrict the new rule to top-level static ESM imports of these two builtins.
+function prefixBuiltin(source: string, line: number) {
+  const file = ts.createSourceFile(
+    "candidate.ts",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  for (const node of file.statements) {
+    if (!ts.isImportDeclaration(node) || !node.importClause || node.attributes)
+      continue;
+    const spec = node.moduleSpecifier;
+    if (!ts.isStringLiteral(spec) || !["path", "util"].includes(spec.text))
+      continue;
+    const start = spec.getStart(file);
+    if (
+      file.getLineAndCharacterOfPosition(start).line + 1 !== line ||
+      file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1 !== line
+    )
+      continue;
+    if (spec.getText(file).slice(1, -1) !== spec.text) continue;
+    return source.slice(0, start + 1) + "node:" + source.slice(start + 1);
+  }
+  throw Error("Unsupported builtin import");
 }
