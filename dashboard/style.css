@@ -1117,3 +1117,15 @@ body:not(.repository) #insights,
     font-size: 13px;
   }
 }
+body:not(.evaluation) #lab,
+.evaluation #flow,
+.evaluation .grid {
+  display: none;
+}
+#lab {
+  display: grid;
+  gap: 22px;
+}
+#lab .explain {
+  overflow-wrap: anywhere;
+}

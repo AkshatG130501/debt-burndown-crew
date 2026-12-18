@@ -257,3 +257,11 @@ The first supported batch is four S7773 findings in pkgs/core/src/parse/_lib/uti
 The local rehearsal computes the allowed replacements deterministically. It compares strict type checks, the entire core test set, coverage and 77 direct behavior checks including 17 number and time zone cases. It rechecks the analysis after verification. Evidence stays in runs/fork-pilot under the pinned revision's intelligence and batches directories. A rehearsal does not grant publication approval or consume an autonomous task slot.
 
 The draft-enabled worker still requires a fresh monitor, the existing task and spending limits, a Tirion proposal matching every edit, a structured Critic approval and a final live recheck. Any changed or missing member blocks the batch. Historical decision snapshots and existing drafts retain their original evidence.
+
+## Agent Evaluation Lab
+
+Run `npm run eval:agents` to replay the latest saved decision snapshot and execute 13 explicit policy scenarios without network access or model calls. Optionally pass a saved snapshot filename with `npm run eval:agents -- <timestamp>.json`. Open [Evaluation](http://127.0.0.1:4173/#evaluation) for the report.
+
+The scenarios cover safe selection, file exclusions, coercion review, budget exhaustion, absent findings, draft reuse, uncertain model responses, verified-task recovery, atomic batching and structured Critic validation. Any scenario failure produces a nonzero exit code. Historical classification differences are descriptive comparisons with prior decisions, not labeled accuracy or false-positive measurements. The replay reconstructs code-smell findings from this fork's archived snapshots, freezes their budgets and draft references, and excludes runtime task state.
+
+Reports retain the input SHA-256, code commit, dirty-working-tree indicator and timestamp. Each run is archived under intelligence/evaluations. The dashboard shows the most recent report. Tests use simulated Critic responses. Live model patch quality, provider cost estimates and end-to-end task completion are outside this evaluation.

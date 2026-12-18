@@ -195,6 +195,7 @@ export function snapshot(root = "runs") {
     return saved.revision === revision ? saved : null;
   }
   return {
+    evaluation: intel("evaluation"),
     repository: intel("repository"),
     batch: intel("batch"),
     decisionRuns: names.includes("decisions")

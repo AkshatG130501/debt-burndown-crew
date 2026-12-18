@@ -20,7 +20,8 @@
     "fork:auto": "node --import tsx src/auto-cli.ts",
     "fork:recover": "node --import tsx src/recover-cli.ts",
     "fork:intel": "node --import tsx src/intel-cli.ts",
-    "fork:batch": "node --import tsx src/batch-cli.ts"
+    "fork:batch": "node --import tsx src/batch-cli.ts",
+    "eval:agents": "node --import tsx src/eval-cli.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.5.0",

@@ -121,9 +121,14 @@ function feed() {
       .join("") || empty("No activity recorded.");
 }
 function draw() {
-  view = ["activity", "pulls", "workflow", "decisions", "repository"].includes(
-    location.hash.slice(1),
-  )
+  view = [
+    "activity",
+    "pulls",
+    "workflow",
+    "decisions",
+    "repository",
+    "evaluation",
+  ].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "overview";
   document.body.className = view;
@@ -135,6 +140,7 @@ function draw() {
     activity: "Activity log",
     workflow: "Fix workflow",
     repository: "Repository intelligence",
+    evaluation: "Agent Evaluation Lab",
     decisions: "Triage decisions",
     pulls: "Pull requests",
   }[view];
@@ -154,6 +160,7 @@ function draw() {
   $("hero").innerHTML = hero(data.shift);
   renderFlow();
   if (view === "repository") renderRepository();
+  if (view === "evaluation") renderLab();
   if (view === "decisions") loadDecisions();
   const selected = $("filter").value;
   $("filter").innerHTML =
@@ -568,4 +575,29 @@ function renderRepository() {
  <aside><article><div class="row"><h2>Module map</h2></div>${list("imports", "Imports", r.dependencies)}${list("callers", "Direct importers", r.callers)}${list("linked", "Linked tests", r.tests)}</article>
  <article><div class="row"><h2>Parser coverage</h2></div><div class="coverage"><b>Metric</b><b>Baseline</b><b>Batch</b>${["Lines", "Functions", "Branches", "Statements"].map((label, i) => `<span>${label}</span><span>${num(b?.baselineCoverage[i] ?? r.coverage[i])}%</span><span>${b ? num(b.coverage[i]) + "%" : "—"}</span>`).join("")}</div></article>
  <article><div class="row"><h2>Project conventions</h2></div><div class="explain">${esc(r.manager)} · ${num(r.packages.length)} top-level packages<br>${esc(r.packages.join(", "))}</div><div class="explain">${num(r.conventions.explicit)} of ${num(r.conventions.imports)} relative imports include .ts · ${num(r.conventions.doubleQuotes)} use double quotes</div></article></aside></div>`;
+}
+
+function renderLab() {
+  const r = data.evaluation;
+  $("lab").innerHTML = r
+    ? `<article><div class="row"><h2>Offline evaluation</h2><span class="badge">${r.passed} / ${r.cases.length} checks passed</span></div><div class="explain">Run ${new Date(r.at).toLocaleString()} · ${esc(r.commit.slice(0, 7))}${r.dirty ? " + local changes" : ""}<br>${esc(r.limitations)}</div><div class="stats">${[
+        ["Findings replayed", r.total],
+        ["Changed decisions", r.changed.length],
+        ["Model calls", r.calls],
+      ]
+        .map(
+          ([k, v]) =>
+            `<div class="stat"><b>${k}</b><strong>${num(v)}</strong></div>`,
+        )
+        .join("")}</div></article>
+ <article><div class="row"><h2>Scenario results</h2></div>${r.cases.map((c) => `<div class="gate"><span>${esc(c.name)}</span><b class="${c.passed ? "pass" : "fail"}">${c.passed ? "Passed" : "Failed"}</b></div>`).join("")}</article>
+ <article><div class="row"><h2>Historical replay</h2></div><div class="explain">Input ${esc(r.input)} · SHA-256 ${esc(r.inputHash.slice(0, 16))}<br>Changes are comparisons with recorded decisions, not measured false positives. Scenario fixtures provide the explicit expected outcomes.</div>${Object.keys(
+   r.counts,
+ )
+   .map(
+     (k) =>
+       `<div class="gate"><span>${esc(k)}</span><b>${num(r.originalCounts[k])} → ${num(r.counts[k])}</b></div>`,
+   )
+   .join("")}</article>`
+    : empty("Run npm run eval:agents to generate an offline evaluation.");
 }
