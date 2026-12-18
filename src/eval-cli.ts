@@ -1,3 +1,4 @@
+import {replayPlan} from "./replay.js";
 import {
   existsSync,
   readFileSync,
@@ -27,29 +28,7 @@ if (!input) throw Error("No saved decisions to replay");
 const raw = readFileSync(join(archive, input), "utf8"),
   saved = JSON.parse(raw);
 if (saved.revision !== revision) throw Error("Snapshot revision mismatch");
-const issues: Issue[] = saved.rows.map((r: Issue) => ({
-  ...r,
-  kind: "CODE_SMELL",
-}));
-const drafts = new Map(
-  saved.rows.filter((r: any) => r.draft).map((r: any) => [r.key, r.draft]),
-);
-const context = {
-  open: new Set(issues.map((i) => i.key)),
-  occupied: new Set<string>(),
-  slots: saved.slots,
-  calls: saved.calls,
-  cap: 2,
-  inspect: (i: Issue) => ({
-    verified: false,
-    claimed: false,
-    proposal: false,
-    failed: false,
-    pending: false,
-    draft: drafts.get(i.key) as number | undefined,
-  }),
-};
-const replay = decide(issues, context);
+const replay=replayPlan(saved);
 const previous = new Map(saved.rows.map((r: any) => [r.key, r]));
 const changed = replay.rows
   .filter((r) => (previous.get(r.key) as any)?.status !== r.status)
@@ -74,13 +53,12 @@ const report = {
   analysis: saved.analysis,
   counts: replay.counts,
   originalCounts: saved.counts,
-  total: issues.length,
+  total: saved.rows.length,
   changed,
   cases,
   passed: cases.filter((c) => c.passed).length,
   calls: 0,
-  limitations:
-    "Replay reconstructs code-smell findings from the saved fork snapshot. Budgets and draft references are frozen. Runtime task state and model quality are not evaluated.",
+  limitations:replay.mode==="captured"?"Replay uses captured task state, batch members and budgets. Live model quality is not evaluated.":"Legacy approximation reconstructs code-smell findings and draft references. Missing task state and live model quality are not evaluated.",
 };
 const out = join(dir, "intelligence");
 mkdirSync(out, { recursive: true });
@@ -98,7 +76,7 @@ console.log(
     "/" +
     cases.length +
     " scenario checks; " +
-    issues.length +
+    saved.rows.length +
     " findings replayed; " +
     changed.length +
     " dispositions changed",

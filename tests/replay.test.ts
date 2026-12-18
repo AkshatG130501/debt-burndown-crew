@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {replayPlan} from "../src/replay.js";
+import {evaluate} from "../src/evaluation.js";
+import {batchOf,parserFile} from "../src/batch.js";
+import {decide} from "../src/decisions.js";
+test("evaluation scenarios remain green",()=>assert.deepEqual(evaluate().filter(r=>!r.passed),[]));
+test("captured batch replay preserves membership and interrupted task state",()=>{
+ const members=[35,59,60,61].map(line=>({key:"key-"+line,line,file:parserFile,kind:"CODE_SMELL",rule:"typescript:S7773",severity:"MINOR",effort:2,message:"Prefer `Number.parseInt` over `parseInt`."}));
+ const batch=batchOf(members)!;
+ const state={claimed:true,verified:true,proposal:false,pending:false,failed:false};
+ const input={issues:[batch],open:members.map(m=>m.key),occupied:[],cap:2,states:{[batch.key]:state}};
+ const original=decide([batch],{slots:0,calls:0,open:new Set(input.open),occupied:new Set(),cap:2,inspect:()=>state});
+ const saved={rows:original.rows,slots:0,calls:0,replayVersion:1,replayInput:input};
+ const replay=replayPlan(saved);
+ assert.deepEqual(replay.rows,original.rows);
+ assert.equal(replay.selected.length,1);
+ assert.throws(()=>replayPlan({...saved,replayInput:{...input,states:{}}}));
+ assert.throws(()=>replayPlan({...saved,rows:original.rows.slice(1)}));
+ assert.throws(()=>replayPlan({...saved,replayVersion:undefined}));
+ assert.throws(()=>replayPlan({...saved,replayVersion:2}));
+});

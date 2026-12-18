@@ -2,7 +2,7 @@ import { allOpen, validBatch } from "./batch.js";
 import { cleanup } from "./fork-policy.js";
 import { compareIssues, triage, type Issue } from "./triage.js";
 
-type Context = {
+export type Context = {
   open: Set<string>;
   occupied: Set<string>;
   slots: number;

@@ -113,6 +113,13 @@ async function cycle(s: Shift) {
     shift: id,
     cycle: index + 1,
     mode: live ? "worker" : "preview",
+    replayVersion:1,
+    replayInput:{issues,open:[...open],occupied:[...occupied],cap,
+      states:Object.fromEntries(issues.map(i=>[i.key,{
+        claimed:claimed(i),verified:ready(i),proposal:existsSync(join(dir,i.key,"line.txt")),
+        failed:ledger.get(i)?.phase==="failed",draft:drafts.get(i.key),
+        pending:["line.txt.pending","critic.txt.pending"].some(name=>existsSync(join(dir,i.key,name)))
+      }]))},
     counts,
     calls,
     slots,
