@@ -1,3 +1,4 @@
+import { allOpen, validBatch } from "./batch.js";
 import { cleanup } from "./fork-policy.js";
 import { compareIssues, triage, type Issue } from "./triage.js";
 
@@ -21,6 +22,7 @@ export type Decision = Pick<
   Issue,
   "file" | "key" | "severity" | "rule" | "line" | "effort" | "message"
 > & {
+  batch?: string;
   status: Disposition;
   reason: string;
   calls?: number;
@@ -28,8 +30,13 @@ export type Decision = Pick<
 };
 
 export function decide(issues: Issue[], context: Context) {
-  if (new Set(issues.map((i) => i.key)).size !== issues.length)
-    throw Error("Duplicate finding");
+  if (issues.some((i) => i.members && !validBatch(i)))
+    throw Error("Invalid batch");
+  const ids = issues.flatMap((i) => [
+    i.key,
+    ...(i.members ?? []).map((m) => m.key),
+  ]);
+  if (new Set(ids).size !== ids.length) throw Error("Duplicate finding");
   const skipped = new Map(
     triage(issues, false, true).skipped.map((s) => [s.key, s.reason]),
   );
@@ -48,20 +55,23 @@ export function decide(issues: Issue[], context: Context) {
     calls?: number,
     draft?: number,
   ) {
-    const { file, key, severity, rule, line, effort, message } = i;
-    rows.push({
-      file,
-      key,
-      severity,
-      rule,
-      line,
-      effort,
-      message,
-      status,
-      reason,
-      calls,
-      draft,
-    });
+    for (const member of i.members ?? [i]) {
+      const { file, key, severity, rule, line, effort, message } = member;
+      rows.push({
+        file,
+        key,
+        severity,
+        rule,
+        line,
+        effort,
+        message,
+        status,
+        reason: i.members ? "Shared batch · " + reason : reason,
+        batch: i.members ? i.key : undefined,
+        calls,
+        draft,
+      });
+    }
   }
   for (const i of issues) {
     const reason = skipped.get(i.key);
@@ -79,7 +89,7 @@ export function decide(issues: Issue[], context: Context) {
       );
       continue;
     }
-    if (!context.open.has(i.key)) {
+    if (!allOpen(i, context.open)) {
       record(i, "blocked", "Awaiting confirmation from the monitor");
       continue;
     }
@@ -152,7 +162,9 @@ export function decide(issues: Issue[], context: Context) {
         ? "Resume verified commit"
         : state.proposal
           ? "Resume saved proposal"
-          : "Approved one-line edit within budget",
+          : i.members
+            ? "All four lines fit the shared budget"
+            : "Approved one-line edit within budget",
       cost,
     );
   }

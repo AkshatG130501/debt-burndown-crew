@@ -1008,3 +1008,112 @@ button:disabled {
   display: block;
   margin-top: 7px;
 }
+body:not(.repository) #insights,
+.repository #flow,
+.repository .grid {
+  display: none;
+}
+.repoSummary .row {
+  background: linear-gradient(110deg, #231f38, #352956);
+}
+.repoGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 22px;
+  margin-top: 22px;
+  align-items: start;
+}
+.repoGrid aside {
+  min-width: 0;
+}
+.repoGrid a {
+  color: var(--accent);
+  font-size: 13px;
+}
+.batchProof {
+  padding: 20px 22px;
+}
+.batchProof p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 7px 0;
+}
+.batchResult,
+.lineInfo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--green);
+  font-weight: 600;
+}
+.lineInfo {
+  color: #e9e8f6;
+  margin-top: 21px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.repoGrid summary {
+  padding: 16px 21px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+.repoGrid details div {
+  max-height: 240px;
+  overflow: auto;
+  padding: 10px 20px;
+}
+.repoGrid details a {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 6px 0;
+}
+.coverage {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  padding: 18px 20px;
+  gap: 14px;
+  font-size: 13px;
+}
+.coverage b {
+  color: var(--muted);
+}
+.coverage span:nth-child(3n) {
+  color: var(--green);
+}
+@media (max-width: 1020px) {
+  nav {
+    margin-left: 0;
+    gap: 12px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 860px) {
+  .repoGrid {
+    grid-template-columns: 1fr;
+  }
+  .repoGrid .row {
+    flex-wrap: wrap;
+  }
+  .batchProof {
+    padding: 15px;
+  }
+  .repoSummary .row {
+    flex-wrap: wrap;
+  }
+  nav {
+    overflow: auto;
+  }
+}
+@media (max-width: 620px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: 76px;
+    gap: 0;
+    overflow: visible;
+  }
+  nav a {
+    font-size: 13px;
+  }
+}

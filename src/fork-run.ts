@@ -1,3 +1,5 @@
+import { batchLines, groupFindings } from "./batch.js";
+import { inspectRepository } from "./intelligence.js";
 import { Ledger, atomicJSON } from "./ledger.js";
 import { retryRead } from "./retry.js";
 import {
@@ -101,14 +103,21 @@ export async function liveBacklog(deadline = Date.now() + 120000) {
   const analysis = await head();
   const issues = await scout(request, fork);
   if (analysis !== (await head())) throw Error("Analysis changed");
-  return { issues, analysis };
+  const intel = inspectRepository(root);
+  return { issues: groupFindings(issues, intel), analysis, intel };
 }
 export async function liveIssues(deadline?: number) {
   return (await liveBacklog(deadline)).issues.filter((i) => cleanup(i));
 }
 
+export function proposalLines(issue: Issue, source: string) {
+  const lines = source.split("\n");
+  return (issue.members ?? [issue])
+    .map((i) => lines[i.line - 1]?.trim())
+    .join("\n");
+}
 export function approvedTree(issue: Issue, source: string, newSource: string) {
-  const replacement = newSource.split("\n")[issue.line - 1]?.trim();
+  const replacement = proposalLines(issue, newSource);
   if (
     !replacement ||
     verifyReplacement(issue, source, replacement) !== newSource
@@ -150,15 +159,19 @@ export function buildCandidate(
       throw Error("Unexpected file content");
     boundary();
     log("fixer", "working", issue.file);
-    const line = source.split("\n")[issue.line - 1].trim();
+    const line = proposalLines(issue, source);
+    if (issue.members) batchLines(issue, source);
     const replacement = once(path, "line.txt", () =>
       model(
-        "Fix TypeScript S7773 in this one line by using Number." +
-          rule.symbol +
-          " instead of global " +
-          rule.symbol +
-          ". Preserve arguments, punctuation and formatting. Return exactly the one trimmed source line, no markdown or prose.\n" +
-          line,
+        issue.members
+          ? "Qualify each global parseInt with Number.parseInt. Preserve all arguments and punctuation. Return exactly the four trimmed source lines in order, separated by newlines, without markdown or commentary.\n" +
+              line
+          : "Fix TypeScript S7773 in this one line by using Number." +
+              rule.symbol +
+              " instead of global " +
+              rule.symbol +
+              ". Preserve arguments, punctuation and formatting. Return exactly the one trimmed source line, no markdown or prose.\n" +
+              line,
       ),
     );
     const updated = verifyReplacement(issue, source, replacement);

@@ -21,7 +21,7 @@ const locales = Object.keys(examplesByLocale);
 const modules = locales.map(
   (locale) => "src/locale/" + locale + "/_lib/match/index.ts",
 );
-modules.push("src/_lib/tp/index.ts");
+modules.push("src/_lib/tp/index.ts", "src/parse/_lib/utils.ts");
 function invoke(
   cwd: string,
   bin: string,
@@ -124,6 +124,26 @@ export function verifyCore(cwd: string, dir: string, end: number) {
  const [,custom]=toTpInstant(0,{in:value=>new CustomDate(value)});
  assert.ok(custom instanceof CustomDate && Number.isNaN(custom.getTime()));
  out.push(["context",custom.toString()]);
+ const {parseNumericPattern,parseTimezonePattern}=await import("./src/parse/_lib/utils.ts");
+ const {timezonePatterns}=await import("./src/parse/_lib/constants.ts");
+ for (const [input,value,rest] of [["003day",3,"day"],["0",0,""],["-002x",-2,"x"],["123456789",123456789,""],["",null],["x",null],["３",null]]) {
+   const actual=parseNumericPattern(/^-?[0-9]+/,input);
+   assert.deepEqual(actual,value===null?null:{value,rest});
+   out.push([input,actual]);
+ }
+ for (const [pattern,input,value,rest] of [
+  ["extendedOptionalSeconds","+02:03:04rest",7384000,"rest"],
+  ["extendedOptionalSeconds","-01:30",-5400000,""],
+  ["extendedOptionalSeconds","Ztail",0,"tail"],
+  ["basicOptionalSeconds","-001530",-930000,""],
+  ["basicOptionalMinutes","+07",25200000,""],
+  ["extended","+00:00",0,""],["extended","-00:00",-0,""],
+  ["extended","+07",null],["basic","",null],["extended","junk",null]
+ ]){
+   const actual=parseTimezonePattern(timezonePatterns[pattern],input);
+   assert.deepEqual(actual,value===null?null:{value,rest});
+   out.push([input,actual]);
+ }
  console.log(JSON.stringify(out));`,
     ],
     "ordinals.json",
@@ -143,6 +163,7 @@ export function verifyCore(cwd: string, dir: string, end: number) {
         locales.join(",") +
         "}/_lib/match/index.ts",
       "--coverage.include=src/_lib/tp/index.ts",
+      "--coverage.include=src/parse/_lib/utils.ts",
       "--coverage.reporter=json-summary",
       "--coverage.reportsDirectory=" + coverage,
       "--reporter=json",

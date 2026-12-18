@@ -1,3 +1,4 @@
+import { allOpen } from "./batch.js";
 import type { Shift } from "./monitor.js";
 import { cleanup, revision } from "./fork-policy.js";
 import { fork } from "./scout.js";
@@ -27,7 +28,7 @@ export function candidates(
   occupied: Set<string>,
 ) {
   return issues.filter(
-    (i) => cleanup(i) && open.has(i.key) && !occupied.has(i.file),
+    (i) => cleanup(i) && allOpen(i, open) && !occupied.has(i.file),
   );
 }
 

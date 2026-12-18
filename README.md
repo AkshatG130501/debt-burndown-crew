@@ -167,7 +167,7 @@ npm install --prefix "$PILOT/env" --ignore-scripts pnpm@11.29.1
 npm run fork:fix
 ```
 
-Omega plans the tasks. Tirion proposes one line in each isolated checkout. The verifier compares the core suite, scoped TypeScript checks, coverage and 60 behavior checks against main. A separate Tirion review must approve the edit before the runner saves a local branch. Temporary checkouts are removed after each attempt.
+Omega plans the tasks. Tirion proposes one line in each isolated checkout. The verifier compares the core suite, scoped TypeScript checks, coverage and 77 behavior checks against main. A separate Tirion review must approve the edit before the runner saves a local branch. Temporary checkouts are removed after each attempt.
 
 Watch activity with `tail -f runs/fork-pilot/*/activity.jsonl`. Each issue directory holds the proposal, test evidence, review and commit receipt. Keep these private. The default fork-limits.json allows three tasks for the standalone pilot, ten model requests per revision and a 15-minute execution budget per invocation. Two recorded candidate failures pause further attempts for diagnosis. Retries reuse saved proposals and reviews. Request limits do not guarantee a dollar ceiling.
 
@@ -194,7 +194,7 @@ npm run fork:auto -- shift-01 --draft
 npm run fork:auto -- shift-01 --draft --watch
 ```
 
-The worker consumes the monitor’s full open-finding list. Its file metrics batch is independent. A checkpoint must be successful, for the pinned revision, and at most one poll interval plus one minute old. The worker refreshes SonarQube and checks the checkout and remote main before work and again before publishing. Omega triages and plans. For each selected task the worker runs the isolated Tirion fix, compares the five locale modules against the clean baseline, asks a separate Tirion session for approval, then publishes a draft before taking the next task.
+The worker consumes the monitor’s full open-finding list. Its file metrics batch is independent. A checkpoint must be successful, for the pinned revision, and at most one poll interval plus one minute old. The worker refreshes SonarQube and checks the checkout and remote main before work and again before publishing. Omega triages and plans. For each selected task the worker runs the isolated Tirion fix, compares the affected modules against the clean baseline, asks a separate Tirion session for approval, then publishes a draft before taking the next task.
 
 Only the exact reviewed edits in src/fork-policy.ts qualify. Existing publication receipts exclude those files from later passes. The worker reserves at most two autonomous issue keys per revision. The ten model requests are shared across fork runs, including the six used in the initial pilot. Preview spends none. The watch loop stops at the task or request limit, the monitor deadline, or the configured 15-minute budget. It does not run for the full overnight shift. A failed check stops the pass. Remote quality remains unverified until a matching analysis is available. Humans retain merge control.
 
@@ -237,3 +237,23 @@ Each autonomous planning pass writes a private snapshot under the revision's dec
 File exclusions run before semantic review. The planner prioritizes interrupted tasks, then lower call requirements, severity and estimated effort. It accounts for both slots and model calls across the entire batch. An existing verified candidate can resume without a new model request. A blocked item lists the limits preventing selection.
 
 New fork reviews require structured JSON with an explicit verdict, a short rationale and no unresolved concerns for approval. The saved review is bound to the issue, code, revision and verification results. Publication checks that evidence again. Prior one-word approvals can only reconcile existing drafts. The playground workflow retains its original review format.
+
+## Repository intelligence and multi-issue batching
+
+With the Phase 3A environment and Node 24, run these from Night Shift in order.
+
+```sh
+npm run fork:intel
+npm run fork:batch
+npm run dashboard
+```
+
+Open [Repository](http://127.0.0.1:4173/#repository) to inspect the dependency map, test links, exact changes and coverage comparison. These commands do not start the overnight monitor, call Tirion, publish branches or open pull requests. They read the pinned fork and run its local core checks. The batch rehearsal also reads live SonarQube findings and installs locked dependencies in a temporary worktree with lifecycle scripts disabled.
+
+The intelligence agent reads tracked TypeScript blobs directly from Git, identifies workspace packages and relative import conventions, and builds a reverse import graph for the core package. It uses TypeScript syntax to locate parser calls and their enclosing functions. Import relationships include type-only references and describe potential impact. Runtime coverage is measured separately using Vitest. The current target is the pinned date-fns fork. Package aliases and dynamic runtime dependencies outside the core graph are not resolved.
+
+The first supported batch is four S7773 findings in pkgs/core/src/parse/_lib/utils.ts. The planner checks the exact lines and syntax, linked parser test, rule, severity, unique issue keys and absence of local shadowing. It groups the findings only when all four qualify. Each member retains its own SonarQube link and decision. The ordered keys and locations identify one task with a single slot, one proposal, one independent review and one possible draft on the fork. An incomplete set stays outside automatic editing.
+
+The local rehearsal computes the allowed replacements deterministically. It compares strict type checks, the entire core test set, coverage and 77 direct behavior checks including 17 number and time zone cases. It rechecks the analysis after verification. Evidence stays in runs/fork-pilot under the pinned revision's intelligence and batches directories. A rehearsal does not grant publication approval or consume an autonomous task slot.
+
+The draft-enabled worker still requires a fresh monitor, the existing task and spending limits, a Tirion proposal matching every edit, a structured Critic approval and a final live recheck. Any changed or missing member blocks the batch. Historical decision snapshots and existing drafts retain their original evidence.

@@ -1,3 +1,4 @@
+import { validBatch, patchBatch } from "./batch.js";
 import type { Issue } from "./triage.js";
 
 const MESSAGE = "Prefer `Number.parseInt` over `parseInt`.";
@@ -30,6 +31,14 @@ export function forkLocale(issue: Issue): string | undefined {
 }
 
 export function cleanup(issue: Issue) {
+  if (issue.members !== undefined)
+    return validBatch(issue)
+      ? {
+          symbol: "parseInt",
+          subject: "numeric and time zone parsing",
+          slug: "parse-helpers",
+        }
+      : undefined;
   const locale = forkLocale(issue);
   if (locale)
     return {
@@ -58,6 +67,7 @@ export function verifyReplacement(
   source: string,
   replacement: string,
 ): string {
+  if (issue.members) return patchBatch(issue, source, replacement);
   const rule = cleanup(issue);
   if (!rule || typeof issue.line !== "number") {
     throw new Error("Invalid fork issue");

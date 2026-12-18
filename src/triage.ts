@@ -1,5 +1,6 @@
 import { cleanup } from "./fork-policy.js";
 export interface Issue {
+  members?: Issue[];
   key: string;
   rule: string;
   file: string;

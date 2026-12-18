@@ -37,7 +37,8 @@ export function verifyReceipt(issue: Issue) {
     git(root, "rev-list", "--parents", "-n", "1", sha) !==
       sha + " " + revision ||
     git(root, "diff", "--name-only", revision, sha) !== issue.file ||
-    git(root, "diff", "--numstat", revision, sha) !== "1\t1\t" + issue.file ||
+    git(root, "diff", "--numstat", revision, sha) !==
+      (issue.members ? "4\t4\t" : "1\t1\t") + issue.file ||
     git(root, "diff", "--summary", revision, sha)
   )
     throw Error("Unexpected commit or receipt");
@@ -106,13 +107,20 @@ export function publish(issue: Issue, ledger: Ledger, deadline = Infinity) {
     ledger.record(issue, "pushed", sha);
     const body = [
       title + ". The original arguments are unchanged.",
-      "SonarQube Cloud identified typescript:S7773 on main. [Finding](https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=" +
-        issue.key +
-        ") · " +
+      "SonarQube Cloud reported typescript:S7773 in " +
         issue.file +
-        "#L" +
-        issue.line,
-      "Omega coordinated the task. Tirion proposed the one-line edit and approved it in a separate review session.",
+        " on main.\n" +
+        (issue.members ?? [issue])
+          .map(
+            (m) =>
+              "- [Line " +
+              m.line +
+              "](https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=" +
+              m.key +
+              ")",
+          )
+          .join("\n"),
+      "Omega coordinated the task. Tirion proposed the edit and approved it in a separate review session.",
       "Local verification on " +
         sha +
         " matched the original main revision " +

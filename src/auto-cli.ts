@@ -1,3 +1,4 @@
+import { allOpen } from "./batch.js";
 import {
   waitForResume,
   waitBetweenStages,
@@ -131,7 +132,7 @@ async function cycle(s: Shift) {
       counts.excluded +
       " excluded · " +
       counts.draft +
-      " drafts",
+      " findings in drafts",
   );
   if (!selected.length) {
     event(
@@ -177,7 +178,7 @@ async function cycle(s: Shift) {
       hasProposal: (i) => existsSync(join(dir, i.key, "line.txt")),
       current: async () => {
         const latest = checkpoint(readShift(), Date.now());
-        return (await liveIssues(end)).filter((i) => latest.open.has(i.key));
+        return (await liveIssues(end)).filter((i) => allOpen(i, latest.open));
       },
       build(issue) {
         if (!before) {

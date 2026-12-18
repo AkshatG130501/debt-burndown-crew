@@ -121,7 +121,7 @@ function feed() {
       .join("") || empty("No activity recorded.");
 }
 function draw() {
-  view = ["activity", "pulls", "workflow", "decisions"].includes(
+  view = ["activity", "pulls", "workflow", "decisions", "repository"].includes(
     location.hash.slice(1),
   )
     ? location.hash.slice(1)
@@ -134,6 +134,7 @@ function draw() {
     overview: "Agent activity",
     activity: "Activity log",
     workflow: "Fix workflow",
+    repository: "Repository intelligence",
     decisions: "Triage decisions",
     pulls: "Pull requests",
   }[view];
@@ -152,6 +153,7 @@ function draw() {
   $("repo").href = "https://github.com/" + data.repo;
   $("hero").innerHTML = hero(data.shift);
   renderFlow();
+  if (view === "repository") renderRepository();
   if (view === "decisions") loadDecisions();
   const selected = $("filter").value;
   $("filter").innerHTML =
@@ -214,7 +216,7 @@ document.querySelector("main").onclick = (ev) => {
       ? `<p>Current shift · ${esc(data.shift.id)}<br>${num(data.shift.reads)} of ${num(data.shift.limit)} network reads used</p><p>Omega checks SonarQube findings, file metrics and quality gates on this Mac. The monitor cannot edit files or open PRs. The autonomous worker reads completed cycles and runs Tirion separately.</p>`
       : "") +
     (d
-      ? `<h2>${esc(d.subject ?? d.locale + " ordinal matching")}</h2><p>${esc(d.rule)} · Replace ${esc(d.symbol ?? "parseInt")} with Number.${esc(d.symbol ?? "parseInt")}</p><p>${esc(d.file)}#L${num(d.line)}</p><p>${num(d.passed)} tests passed · ${num(d.pending)} pending<br>${d.cases ? num(d.cases) + " behavior checks matched<br>" : ""}Tirion review approved · ${esc(d.sha.slice(0, 7))}<br>PR quality gate unverified</p>${d.number ? `<a target="_blank" rel="noreferrer" href="https://github.com/${data.repo}/pull/${d.number}">View PR #${d.number} on GitHub ↗</a>` : ""}<a target="_blank" rel="noreferrer" href="https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=${encodeURIComponent(d.key)}">View SonarQube finding ↗</a>`
+      ? `<h2>${esc(d.subject ?? d.locale + " ordinal matching")}</h2><p>${esc(d.rule)} · Replace ${esc(d.symbol ?? "parseInt")} with Number.${esc(d.symbol ?? "parseInt")}</p><p>${esc(d.file)}#L${num(d.line)}</p><p>${num(d.passed)} tests passed · ${num(d.pending)} pending<br>${d.cases ? num(d.cases) + " behavior checks matched<br>" : ""}Tirion review approved · ${esc(d.sha.slice(0, 7))}<br>PR quality gate unverified</p>${d.number ? `<a target="_blank" rel="noreferrer" href="https://github.com/${data.repo}/pull/${d.number}">View PR #${d.number} on GitHub ↗</a>` : ""}${(d.members ?? [d]).map((m) => finding(m)).join("")}`
       : "");
   if (d) $("detail").insertAdjacentHTML("beforeend", evidence(d));
   dialog.showModal();
@@ -264,7 +266,7 @@ function evidence(d) {
         `<li><time>${time(e.timestamp, true)}</time><b>${esc(agentName(e.agent))}</b><span>${esc(e.status)}</span></li>`,
     )
     .join("");
-  return `<div class="proof">${d.rationale ? `<h3>Critic rationale</h3><p class="explain">${esc(d.rationale)}</p>` : ""}<h3>Code change · line ${num(d.line)}</h3>${d.diff ? `<pre><code class="minus">− ${esc(d.diff.before)}</code><code class="plus">+ ${esc(d.diff.after)}</code></pre>` : empty("Diff unavailable in the local checkout.")}<h3>Task timeline</h3><ol>${timeline || empty("No task events saved.")}</ol></div>`;
+  return `<div class="proof">${d.rationale ? `<h3>Critic rationale</h3><p class="explain">${esc(d.rationale)}</p>` : ""}<h3>Code change · ${d.members ? "lines " + d.members.map((m) => num(m.line)).join(", ") : "line " + num(d.line)}</h3>${d.diff ? `<pre><code class="minus">− ${esc(d.diff.before)}</code><code class="plus">+ ${esc(d.diff.after)}</code></pre>` : empty("Diff unavailable in the local checkout.")}<h3>Task timeline</h3><ol>${timeline || empty("No task events saved.")}</ol></div>`;
 }
 function renderFlow() {
   const { worker: w, usage: u, limits: l } = data;
@@ -530,3 +532,40 @@ $("prev").onclick = () => {
   page = Math.max(0, page - 1);
   renderDecisions();
 };
+
+function finding(m) {
+  return `<a target="_blank" rel="noreferrer" href="https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=${encodeURIComponent(m.key)}">Finding · line ${num(m.line)} ↗</a>`;
+}
+function renderRepository() {
+  const r = data.repository,
+    b = data.batch;
+  const panel = $("insights");
+  if (!r) {
+    panel.innerHTML = empty(
+      "Run npm run fork:intel to inspect the pinned checkout.",
+    );
+    return;
+  }
+  const open = [...panel.querySelectorAll("details[open]")].map((d) => d.id);
+  const list = (id, title, items) =>
+    `<details id="${id}" ${open.includes(id) ? "open" : ""}><summary>${title} · ${items.length}</summary><div>${items.map((f) => `<a href="https://github.com/${data.repo}/blob/${r.revision}/${encodeURI(f)}" target="_blank" rel="noreferrer">${esc(f.replace("pkgs/core/src/", ""))} ↗</a>`).join("")}</div></details>`;
+  const metrics = [
+    ["files", "Core TS modules", r.modules],
+    ["branch", "Direct importers", r.callers.length],
+    ["monitor", "Downstream modules", r.affected],
+    ["verifier", "Linked test files", r.tests.length],
+  ];
+  panel.innerHTML = `<article class="repoSummary"><div class="row"><h2>Parser dependencies</h2><small>main · ${esc(r.revision.slice(0, 7))}</small></div><div class="stats">${metrics.map(([k, label, n]) => `<div class="stat"><b>${icon(k)}${label}</b><strong>${num(n)}</strong></div>`).join("")}</div><div class="explain">Static imports in the core package · ${esc(r.file)}</div></article>
+ <div class="repoGrid"><article><div class="row"><h2>Parser cleanup</h2><span class="badge">${b ? b.changes.length + " findings · 1 batch" : "Awaiting rehearsal"}</span></div>
+ ${
+   b
+     ? `<div class="batchProof"><div class="batchResult">${icon("verifier")} Local rehearsal passed</div>
+ <p>${num(b.passed)} tests passed · ${num(b.pending)} pending · ${num(b.cases)} behavior checks</p>
+ <p>Rehearsed ${new Date(b.at).toLocaleString()}. No PR created by this check. Remote quality gate unverified.</p>
+ <div class="proof">${b.changes.map((c, i) => `<div class="lineInfo"><b>${esc(r.calls.find((x) => x.line === c.line)?.owner)}</b>${finding(b.issue.members[i])}</div><pre><code class="minus">− ${esc(c.before)}</code><code class="plus">+ ${esc(c.after)}</code></pre>`).join("")}</div></div>`
+     : empty("Run npm run fork:batch for a local verification.")
+ }</article>
+ <aside><article><div class="row"><h2>Module map</h2></div>${list("imports", "Imports", r.dependencies)}${list("callers", "Direct importers", r.callers)}${list("linked", "Linked tests", r.tests)}</article>
+ <article><div class="row"><h2>Parser coverage</h2></div><div class="coverage"><b>Metric</b><b>Baseline</b><b>Batch</b>${["Lines", "Functions", "Branches", "Statements"].map((label, i) => `<span>${label}</span><span>${num(b?.baselineCoverage[i] ?? r.coverage[i])}%</span><span>${b ? num(b.coverage[i]) + "%" : "—"}</span>`).join("")}</div></article>
+ <article><div class="row"><h2>Project conventions</h2></div><div class="explain">${esc(r.manager)} · ${num(r.packages.length)} top-level packages<br>${esc(r.packages.join(", "))}</div><div class="explain">${num(r.conventions.explicit)} of ${num(r.conventions.imports)} relative imports include .ts · ${num(r.conventions.doubleQuotes)} use double quotes</div></article></aside></div>`;
+}

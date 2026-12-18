@@ -18,7 +18,9 @@
     "fork:publish": "node --import tsx src/fork-publish-cli.ts",
     "dashboard": "node --import tsx src/dashboard-server.ts",
     "fork:auto": "node --import tsx src/auto-cli.ts",
-    "fork:recover": "node --import tsx src/recover-cli.ts"
+    "fork:recover": "node --import tsx src/recover-cli.ts",
+    "fork:intel": "node --import tsx src/intel-cli.ts",
+    "fork:batch": "node --import tsx src/batch-cli.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.5.0",

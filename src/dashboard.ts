@@ -18,10 +18,14 @@ function diff(issue: Issue, sha: string) {
       });
     const source = read(revision),
       updated = read(sha);
-    const before = source.split("\n")[issue.line - 1],
-      after = updated.split("\n")[issue.line - 1];
-    if (verifyReplacement(issue, source, after.trim()) !== updated) return null;
-    const result = { before: before.trim(), after: after.trim() };
+    const readLines = (text: string) =>
+      (issue.members ?? [issue])
+        .map((m) => text.split("\n")[m.line - 1].trim())
+        .join("\n");
+    const before = readLines(source),
+      after = readLines(updated);
+    if (verifyReplacement(issue, source, after) !== updated) return null;
+    const result = { before, after };
     diffs.set(key, result);
     return result;
   } catch {
@@ -139,12 +143,18 @@ export function snapshot(root = "runs") {
         {
           key,
           locale:
-            rule.symbol === "parseInt" ? rule.subject.split(" ")[0] : undefined,
+            !info.issue.members && rule.symbol === "parseInt"
+              ? rule.subject.split(" ")[0]
+              : undefined,
           subject: rule.subject,
           symbol: rule.symbol,
           number,
           file: info.issue.file,
           line: info.issue.line,
+          members: info.issue.members?.map((m: Issue) => ({
+            line: m.line,
+            key: m.key,
+          })),
           rule: info.issue.rule,
           sha: info.sha,
           diff: diff(info.issue, info.sha),
@@ -178,7 +188,15 @@ export function snapshot(root = "runs") {
     : [];
   const limits = parseLimits(JSON.parse(read("fork-limits.json")));
   const worker = readWorker(dir, limits.maxCallCents);
+  function intel(name: string) {
+    const file = join(dir, "intelligence", name + ".json");
+    if (!existsSync(file)) return null;
+    const saved = JSON.parse(read(file));
+    return saved.revision === revision ? saved : null;
+  }
   return {
+    repository: intel("repository"),
+    batch: intel("batch"),
     decisionRuns: names.includes("decisions")
       ? readdirSync(join(dir, "decisions"))
           .filter((n) => /^\d{13}\.json$/.test(n))
