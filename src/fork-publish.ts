@@ -1,3 +1,4 @@
+import { evidence, parseVerdict } from "./critic.js";
 import { Ledger } from "./ledger.js";
 import { reconcile } from "./recovery.js";
 import { execFileSync } from "node:child_process";
@@ -32,7 +33,6 @@ export function verifyReceipt(issue: Issue) {
     result.revision !== revision ||
     result.branch !== branch ||
     result.verdict !== "APPROVE" ||
-    local(issue.key + "/critic.txt") !== "APPROVE" ||
     JSON.stringify(result.issue) !== JSON.stringify(issue) ||
     git(root, "rev-list", "--parents", "-n", "1", sha) !==
       sha + " " + revision ||
@@ -46,10 +46,25 @@ export function verifyReceipt(issue: Issue) {
       cwd: root,
       encoding: "utf8",
     });
-  approvedTree(issue, show(revision), show(sha));
+  const before = show(revision),
+    after = show(sha);
+  approvedTree(issue, before, after);
+  const saved = local(issue.key + "/critic.txt");
+  if (saved === "APPROVE") {
+    // Reconcile legacy drafts only. A legacy approval cannot authorize a new PR.
+    if (result.reviewDigest) throw Error("Review evidence changed");
+  } else {
+    const facts = evidence(issue, before, after, result);
+    if (
+      result.reviewDigest !== facts.digest ||
+      parseVerdict(saved, facts) !== result.rationale
+    )
+      throw Error("Review evidence changed");
+  }
   return {
     branch,
     sha,
+    legacy: saved === "APPROVE",
     passed: result.passed,
     pending: result.pending,
     cases: result.cases ?? 33,
@@ -59,12 +74,13 @@ export function publish(issue: Issue, ledger: Ledger, deadline = Infinity) {
   const rule = cleanup(issue);
   if (!rule) throw Error("Unsupported task");
   const title = "Use Number." + rule.symbol + " for " + rule.subject;
-  const { branch, sha, passed, pending, cases } = verifyReceipt(issue);
+  const { branch, sha, passed, pending, cases, legacy } = verifyReceipt(issue);
 
   if (api(endpoint + "/commits/main").sha !== revision)
     throw Error("Fork main advanced");
   const prs = existing(issue);
   if (reconcile(ledger, issue, sha, prs)) return;
+  if (legacy) throw Error("Legacy approval cannot publish a new PR");
   let pr = prs[0];
   if (!pr) {
     const ref = "refs/heads/" + branch;

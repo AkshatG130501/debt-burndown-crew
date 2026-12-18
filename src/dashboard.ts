@@ -150,6 +150,8 @@ export function snapshot(root = "runs") {
           diff: diff(info.issue, info.sha),
           passed: info.passed,
           pending: info.pending,
+          rationale:
+            typeof info.rationale === "string" ? info.rationale : undefined,
           cases: info.cases,
         },
       ];
@@ -177,6 +179,14 @@ export function snapshot(root = "runs") {
   const limits = parseLimits(JSON.parse(read("fork-limits.json")));
   const worker = readWorker(dir, limits.maxCallCents);
   return {
+    decisionRuns: names.includes("decisions")
+      ? readdirSync(join(dir, "decisions"))
+          .filter((n) => /^\d{13}\.json$/.test(n))
+          .sort()
+          .reverse()
+          .slice(0, 50)
+          .map((n) => n.slice(0, -5))
+      : [],
     worker,
     usage: usage(root),
     limits,

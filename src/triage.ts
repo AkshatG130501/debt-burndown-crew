@@ -57,16 +57,18 @@ function skipReason(
   if (playground && playgroundSort(issue)) return undefined;
   if (issue.kind !== "CODE_SMELL") return "Not a CODE_SMELL";
   if (monorepo && issue.rule === "typescript:S7773") {
-    if (/Number\.is(NaN|Finite)/.test(issue.message))
-      return "Human review: coercion behavior may change";
-    if (!/Number\.(NaN|parseInt|parseFloat)\x60/.test(issue.message))
-      return "Human review: inspect numeric semantics";
     if (issue.line < 1 || !severities.includes(issue.severity))
       return "Missing location or severity";
     if (cleanup(issue)) return undefined;
     const relative = issue.file.replace(/^pkgs\/core\/src\//, "src/");
     if (relative.endsWith(".tp.ts")) return "Template: edit at source only";
-    return pathReason(relative);
+    const exclusion = pathReason(relative);
+    if (exclusion) return exclusion;
+    if (/Number\.is(NaN|Finite)/.test(issue.message))
+      return "Human review: coercion behavior may change";
+    if (!/Number\.(NaN|parseInt|parseFloat)\x60/.test(issue.message))
+      return "Human review: inspect numeric semantics";
+    return undefined;
   }
   if (!["typescript:S1128", "typescript:S7772"].includes(issue.rule))
     return "Rule outside cleanup policy";
@@ -98,7 +100,7 @@ export function triage(
 
 const severities = ["INFO", "MINOR", "MAJOR", "CRITICAL", "BLOCKER"];
 
-function compareIssues(a: Issue, b: Issue): number {
+export function compareIssues(a: Issue, b: Issue): number {
   return (
     severities.indexOf(b.severity) - severities.indexOf(a.severity) ||
     b.effort - a.effort ||

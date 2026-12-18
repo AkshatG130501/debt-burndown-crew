@@ -13,7 +13,7 @@
         <strong id="brand">Night Shift</strong>
         <nav>
           <a href="#overview">Overview</a><a href="#workflow">Workflow</a
-          ><a href="#activity">Activity log</a
+          ><a href="#decisions">Decisions</a><a href="#activity">Activity log</a
           ><a href="#pulls">Pull requests</a>
         </nav>
         <span id="sync" role="status">Connecting</span
@@ -34,6 +34,30 @@
       <article id="flow"></article>
       <div id="notice" role="status"></div>
       <section id="workbench"></section>
+      <section id="backlog">
+        <div class="source">
+          <span id="scope"></span
+          ><select id="runs" aria-label="Decision snapshot"></select>
+        </div>
+        <div id="totals"></div>
+        <div id="delta"></div>
+        <article>
+          <div class="row query">
+            <input
+              id="find"
+              type="search"
+              placeholder="Search by file, rule or reason"
+              aria-label="Search decisions"
+            /><select id="reason" aria-label="Filter by reason"></select>
+          </div>
+          <div id="results" aria-live="polite"></div>
+          <div class="row pager">
+            <small id="range"></small
+            ><button class="control" id="prev">Previous</button
+            ><button class="control" id="next">Next</button>
+          </div>
+        </article>
+      </section>
       <div class="grid">
         <article id="feed">
           <div class="row">

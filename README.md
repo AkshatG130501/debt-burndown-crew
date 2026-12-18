@@ -227,3 +227,13 @@ The local dashboard accepts same-origin control requests. It never starts a work
 - **Queue retry** is available for a failed autonomous build with no recorded commit or PR. It changes the ledger state to queued. The next authorized pass still requires a fresh eligible finding, available budget, valid receipts and passing checks. A retry cannot clear a review rejection, uncertain model response, failure cap or publication conflict.
 
 Use `node --import tsx --test tests/worker-controls.test.ts` to exercise these local controls with disposable ledgers.
+
+## Inspect triage decisions
+
+Open [Decisions](http://127.0.0.1:4173/#decisions) after a fork preview. The dashboard lists the latest 50 planning snapshots, including each finding's reason, source location and SonarQube link. Filter by disposition, reason, rule or file. When adjacent snapshots share the same analysis and revision, select **Show changes only** to compare changed classifications by finding key. A changed classification does not imply that code was fixed.
+
+Each autonomous planning pass writes a private snapshot under the revision's decisions directory. The snapshot captures the plan before execution. It remains available after the monitor stops. A fresh preview requires an active monitor checkpoint and reads GitHub and SonarQube without publishing or calling a model.
+
+File exclusions run before semantic review. The planner prioritizes interrupted tasks, then lower call requirements, severity and estimated effort. It accounts for both slots and model calls across the entire batch. An existing verified candidate can resume without a new model request. A blocked item lists the limits preventing selection.
+
+New fork reviews require structured JSON with an explicit verdict, a short rationale and no unresolved concerns for approval. The saved review is bound to the issue, code, revision and verification results. Publication checks that evidence again. Prior one-word approvals can only reconcile existing drafts. The playground workflow retains its original review format.

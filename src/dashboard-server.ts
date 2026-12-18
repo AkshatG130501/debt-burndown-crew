@@ -45,6 +45,15 @@ createServer((req, res) => {
   }
   if (req.method !== "GET") return res.writeHead(405).end();
   try {
+    const archive = /^\/api\/decisions\/(\d{13})$/.exec(req.url ?? "");
+    if (archive) {
+      const body = readFileSync(
+        join("runs", "fork-pilot", revision, "decisions", archive[1] + ".json"),
+      );
+      return res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end(body);
+    }
     const asset = assets.get(req.url ?? "");
     if (asset) {
       const body = readFileSync("dashboard/" + asset[0]);

@@ -4,7 +4,9 @@ import {
   diagnostic,
 } from "./worker-controls.js";
 import { cleanup } from "./fork-policy.js";
-import { Ledger } from "./ledger.js";
+import { decide } from "./decisions.js";
+import { revision } from "./fork-policy.js";
+import { Ledger, atomicJSON } from "./ledger.js";
 import {
   existsSync,
   mkdirSync,
@@ -15,7 +17,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { candidates, checkpoint, execute } from "./autonomous.js";
+import { checkpoint, execute } from "./autonomous.js";
 import { discover } from "./discovery.js";
 import {
   buildCandidate,
@@ -24,12 +26,13 @@ import {
   event,
   limits,
   liveIssues,
+  liveBacklog,
   root,
 } from "./fork-run.js";
 import { checkAccount, existing, publish, recover } from "./fork-publish.js";
 import { verifyCore } from "./fork-verify.js";
 import { fork } from "./scout.js";
-import { plan, triage, type Issue } from "./triage.js";
+import { type Issue } from "./triage.js";
 import type { Shift } from "./monitor.js";
 
 const [id, ...flags] = process.argv.slice(2);
@@ -65,42 +68,83 @@ async function cycle(s: Shift) {
     "working",
     "Monitor " + id + " · cycle " + (index + 1) + " · refreshing SonarQube",
   );
-  const issues = await liveIssues(end);
+  const { issues, analysis } = await liveBacklog(end);
+  const drafts = new Map<string, number>();
   const occupied = new Set<string>();
   for (const i of issues) {
+    if (!cleanup(i)) continue;
     if (ready(i)) {
-      if (recover(i, ledger)) occupied.add(i.file);
+      const pr = recover(i, ledger);
+      if (pr) {
+        occupied.add(i.file);
+        drafts.set(i.key, pr.number);
+      }
     } else {
       if (ledger.get(i)?.sha || existsSync(join(dir, i.key, "draft.json")))
         throw Error("Missing verified receipt");
       if (existing(i).length) occupied.add(i.file);
     }
   }
-  const queue = candidates(issues, open, occupied).filter(
-    (i) => ledger.get(i)?.phase !== "failed",
-  );
-  const slots = Math.max(0, cap - ledger.claims);
-  const retry = queue.filter(claimed);
-  const fresh = queue.filter((i) => !claimed(i));
-  const available = triage(fresh, false, true).eligible;
-  const selected = retry.concat(
-    slots ? plan(available, slots).tasks.map((t) => t.issue) : [],
-  );
+  const calls = remaining(),
+    slots = Math.max(0, cap - ledger.claims);
+  const { selected, rows, counts } = decide(issues, {
+    calls,
+    slots,
+    cap,
+    open,
+    occupied,
+    inspect: (i) => ({
+      claimed: claimed(i),
+      verified: ready(i),
+      proposal: existsSync(join(dir, i.key, "line.txt")),
+      failed: ledger.get(i)?.phase === "failed",
+      draft: drafts.get(i.key),
+      pending: ["line.txt.pending", "critic.txt.pending"].some((name) =>
+        existsSync(join(dir, i.key, name)),
+      ),
+    }),
+  });
+  const at = new Date().toISOString();
+  const summary = {
+    at,
+    revision,
+    analysis,
+    shift: id,
+    cycle: index + 1,
+    mode: live ? "worker" : "preview",
+    counts,
+    calls,
+    slots,
+    rows,
+  };
+  const history = join(dir, "decisions");
+  mkdirSync(history, { recursive: true, mode: 0o700 });
+  atomicJSON(join(history, Date.now() + ".json"), summary);
+  atomicJSON(join(dir, "decisions.json"), summary);
   event(
     "triager",
     "completed",
-    queue.length +
-      " eligible · " +
-      occupied.size +
-      " previously handled · " +
-      remaining() +
-      " model requests left",
+    rows.length +
+      " findings · " +
+      counts.review +
+      " need review · " +
+      counts.excluded +
+      " excluded · " +
+      counts.draft +
+      " drafts",
   );
   if (!selected.length) {
     event(
       "planner",
       "completed",
-      queue.length ? "Autonomous task limit reached" : "No new eligible tasks",
+      counts.blocked
+        ? counts.blocked +
+            " blocked · " +
+            slots +
+            " new task slots · " +
+            calls +
+            " model calls available"
+        : "No new eligible tasks",
     );
     return index;
   }

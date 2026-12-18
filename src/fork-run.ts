@@ -12,7 +12,8 @@ import { join, resolve } from "node:path";
 import { scout, fork } from "./scout.js";
 import { discover } from "./discovery.js";
 import { git, isolated, once } from "./playground.js";
-import { tirion, review } from "./tirion.js";
+import { evidence, parseVerdict, requestVerdict } from "./critic.js";
+import { tirion } from "./tirion.js";
 import {
   cleanup,
   verifyReplacement,
@@ -60,7 +61,7 @@ export function ensureBase() {
   )
     throw Error("Fork base, remote or clean checkout required");
 }
-export async function liveIssues(deadline = Date.now() + 120000) {
+export async function liveBacklog(deadline = Date.now() + 120000) {
   const request: typeof fetch = (url, options) =>
     retryRead(
       async () => {
@@ -98,9 +99,12 @@ export async function liveIssues(deadline = Date.now() + 120000) {
     return a.key;
   }
   const analysis = await head();
-  const issues = (await scout(request, fork)).filter((i) => cleanup(i));
+  const issues = await scout(request, fork);
   if (analysis !== (await head())) throw Error("Analysis changed");
-  return issues;
+  return { issues, analysis };
+}
+export async function liveIssues(deadline?: number) {
+  return (await liveBacklog(deadline)).issues.filter((i) => cleanup(i));
 }
 
 export function approvedTree(issue: Issue, source: string, newSource: string) {
@@ -184,10 +188,10 @@ export function buildCandidate(
     );
     boundary();
     log("critic", "working", "Separate Tirion review");
-    const verdict = once(path, "critic.txt", () =>
-      review(source, updated, model),
-    );
-    if (verdict !== "APPROVE") throw Error("Review rejected");
+    const facts = evidence(issue, source, updated, after);
+    const saved = once(path, "critic.txt", () => requestVerdict(facts, model));
+    const rationale = parseVerdict(saved, facts);
+    const verdict = "APPROVE";
     if (Date.now() >= end) throw Error("Deadline exceeded");
     git(cwd, "add", "--", issue.file);
     if (git(cwd, "branch", "--list", branch)) {
@@ -216,6 +220,8 @@ export function buildCandidate(
       scores: after.scores,
       cases: after.cases,
       verdict,
+      rationale,
+      reviewDigest: facts.digest,
     };
     atomicJSON(join(path, "verified.json"), result);
     ledger.record(issue, "verified", sha);

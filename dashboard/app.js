@@ -121,7 +121,9 @@ function feed() {
       .join("") || empty("No activity recorded.");
 }
 function draw() {
-  view = ["activity", "pulls", "workflow"].includes(location.hash.slice(1))
+  view = ["activity", "pulls", "workflow", "decisions"].includes(
+    location.hash.slice(1),
+  )
     ? location.hash.slice(1)
     : "overview";
   document.body.className = view;
@@ -132,6 +134,7 @@ function draw() {
     overview: "Agent activity",
     activity: "Activity log",
     workflow: "Fix workflow",
+    decisions: "Triage decisions",
     pulls: "Pull requests",
   }[view];
   $("feed").querySelector("h2").textContent =
@@ -149,6 +152,7 @@ function draw() {
   $("repo").href = "https://github.com/" + data.repo;
   $("hero").innerHTML = hero(data.shift);
   renderFlow();
+  if (view === "decisions") loadDecisions();
   const selected = $("filter").value;
   $("filter").innerHTML =
     '<option value="">All agents</option>' +
@@ -260,7 +264,7 @@ function evidence(d) {
         `<li><time>${time(e.timestamp, true)}</time><b>${esc(agentName(e.agent))}</b><span>${esc(e.status)}</span></li>`,
     )
     .join("");
-  return `<div class="proof"><h3>Code change · line ${num(d.line)}</h3>${d.diff ? `<pre><code class="minus">− ${esc(d.diff.before)}</code><code class="plus">+ ${esc(d.diff.after)}</code></pre>` : empty("Diff unavailable in the local checkout.")}<h3>Task timeline</h3><ol>${timeline || empty("No task events saved.")}</ol></div>`;
+  return `<div class="proof">${d.rationale ? `<h3>Critic rationale</h3><p class="explain">${esc(d.rationale)}</p>` : ""}<h3>Code change · line ${num(d.line)}</h3>${d.diff ? `<pre><code class="minus">− ${esc(d.diff.before)}</code><code class="plus">+ ${esc(d.diff.after)}</code></pre>` : empty("Diff unavailable in the local checkout.")}<h3>Task timeline</h3><ol>${timeline || empty("No task events saved.")}</ol></div>`;
 }
 function renderFlow() {
   const { worker: w, usage: u, limits: l } = data;
@@ -371,3 +375,158 @@ async function sendControl(button) {
     button.disabled = false;
   }
 }
+
+const categories = {
+  all: "All findings",
+  selected: "Selected",
+  blocked: "Blocked",
+  draft: "Drafted",
+  review: "Human review",
+  excluded: "Excluded",
+};
+let report,
+  group = "all",
+  page = 0,
+  lastSnapshot,
+  loading;
+const perPage = 12;
+let changes = new Map(),
+  onlyChanges = false;
+async function loadDecisions(changed = false) {
+  const ids = data.decisionRuns ?? [];
+  if (!ids.length) {
+    $("scope").textContent =
+      "No preview recorded. Run fork:auto in preview mode to capture decisions.";
+    return;
+  }
+  const id = ids.includes($("runs").value) ? $("runs").value : ids[0];
+  $("runs").innerHTML = ids
+    .map(
+      (v, i) =>
+        `<option value="${v}">${i === 0 ? "Latest · " : ""}${new Date(Number(v)).toLocaleString()}</option>`,
+    )
+    .join("");
+  $("runs").value = id;
+  if (!changed && id === lastSnapshot && report) return;
+  const request = (loading = Symbol());
+  $("scope").textContent = "Loading snapshot…";
+  report = null;
+  changes.clear();
+  onlyChanges = false;
+  $("delta").innerHTML = "";
+  $("results").innerHTML = $("totals").innerHTML = $("range").textContent = "";
+  try {
+    const response = await fetch("/api/decisions/" + id, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw Error();
+    const saved = await response.json();
+    const priorId = ids[ids.indexOf(id) + 1];
+    const prior = priorId
+      ? await fetch("/api/decisions/" + priorId, {
+          signal: AbortSignal.timeout(3000),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      : null;
+    if (request !== loading) return;
+    if (
+      prior &&
+      prior.analysis === saved.analysis &&
+      prior.revision === saved.revision
+    ) {
+      const previousStates = new Map(prior.rows.map((r) => [r.key, r.status]));
+      for (const r of saved.rows) {
+        const prev = previousStates.get(r.key);
+        if (prev && prev !== r.status) changes.set(r.key, prev);
+      }
+      $("delta").innerHTML =
+        `<span>Compared with the previous plan on this analysis · <b>${num(changes.size)} decisions changed</b></span>${changes.size ? '<label><input type="checkbox" id="onlyChanges"> Show changes only</label>' : ""}`;
+    }
+    report = saved;
+    lastSnapshot = id;
+    page = 0;
+    $("scope").textContent =
+      (saved.mode === "worker" ? "Worker plan" : "Read-only preview") +
+      " · Cycle " +
+      saved.cycle +
+      " · main @ " +
+      saved.revision.slice(0, 7);
+    const reasons = [...new Set(report.rows.map((i) => i.reason))];
+    $("reason").innerHTML =
+      '<option value="">All reasons</option>' +
+      reasons.map((r) => `<option>${esc(r)}</option>`).join("");
+    renderDecisions();
+  } catch {
+    if (request === loading)
+      $("scope").textContent = "Snapshot unavailable. Refresh to retry.";
+  }
+}
+function renderDecisions() {
+  if (!report) return;
+  $("totals").innerHTML = Object.entries(categories)
+    .map(
+      ([k, v]) =>
+        `<button aria-pressed="${group === k}" class="bucket ${k}" data-group="${k}"><small>${v}</small><strong>${num(k === "all" ? report.rows.length : report.counts[k])}</strong></button>`,
+    )
+    .join("");
+  const query = $("find").value.trim().toLowerCase();
+  const reason = $("reason").value;
+  const rows = report.rows.filter(
+    (r) =>
+      (!onlyChanges || changes.has(r.key)) &&
+      (group === "all" || group === r.status) &&
+      (!reason || reason === r.reason) &&
+      [r.file, r.key, r.rule, r.message, r.reason, r.severity]
+        .join(" ")
+        .toLowerCase()
+        .includes(query),
+  );
+  const start = page * perPage;
+  $("results").innerHTML =
+    rows
+      .slice(start, start + perPage)
+      .map(
+        (r) =>
+          `<div class="decision"><div><span class="badge ${esc(r.status)}">${esc(categories[r.status])}</span>${changes.has(r.key) ? `<small>Was ${esc(categories[changes.get(r.key)])}</small>` : ""}</div><div><b>${esc(r.file)}${r.line ? "#L" + num(r.line) : ""}</b><p>${esc(r.message)}</p><small>${esc(r.rule)} · ${esc(r.severity)} · ${r.effort ? num(r.effort) + " min estimated" : "No estimate"}</small></div><div>${esc(r.reason)}<div class="links"><a target="_blank" rel="noreferrer" href="https://sonarcloud.io/project/issues?id=AkshatG130501_date-fns&issues=${encodeURIComponent(r.key)}">Finding ↗</a>${r.draft ? `<a target="_blank" rel="noreferrer" href="https://github.com/${data.repo}/pull/${r.draft}">PR #${num(r.draft)} ↗</a>` : ""}</div></div></div>`,
+      )
+      .join("") || empty("No findings match these filters.");
+  const files = new Set(rows.map((r) => r.file));
+  $("range").textContent = rows.length
+    ? `${start + 1}–${Math.min(start + perPage, rows.length)} of ${num(rows.length)} · ${num(files.size)} ${files.size === 1 ? "file" : "files"}`
+    : "0 findings";
+  $("next").disabled = start + perPage >= rows.length;
+  $("prev").disabled = !page;
+}
+$("delta").onchange = (e) => {
+  onlyChanges = e.target.checked;
+  if (onlyChanges) {
+    group = "all";
+    $("reason").value = "";
+    $("find").value = "";
+  }
+  page = 0;
+  renderDecisions();
+};
+$("totals").onclick = (e) => {
+  const button = e.target.closest("[data-group]");
+  if (button) {
+    group = button.dataset.group;
+    page = 0;
+    $("reason").value = "";
+    renderDecisions();
+  }
+};
+$("runs").onchange = () => loadDecisions(true);
+$("find").oninput = $("reason").onchange = () => {
+  page = 0;
+  renderDecisions();
+};
+$("next").onclick = () => {
+  page++;
+  renderDecisions();
+};
+$("prev").onclick = () => {
+  page = Math.max(0, page - 1);
+  renderDecisions();
+};
