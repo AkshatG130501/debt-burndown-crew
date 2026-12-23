@@ -14,4 +14,9 @@ coverage/
 *.log
 *.sqlite*
 
-/runs/
+/runs/*
+!/runs/night-datefns17/
+/runs/night-datefns17/*
+!/runs/night-datefns17/events.jsonl
+!/runs/night-datefns17/shift.json
+!/runs/night-datefns17/morning.html
