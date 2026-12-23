@@ -1,3 +1,4 @@
+import { githubCLI } from "./executables.js";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -23,12 +24,16 @@ const url = "https://github.com/" + repo + ".git";
 const file = "src/summary.ts";
 const cleanEnv = { PATH: process.env.PATH, LANG: "C", NO_COLOR: "1" };
 export function git(cwd: string, ...args: string[]) {
-  return execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], {
-    cwd,
-    encoding: "utf8",
-    timeout: 45000,
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+  return execFileSync(
+    "/usr/bin/git",
+    ["-c", "core.hooksPath=/dev/null", ...args],
+    {
+      cwd,
+      encoding: "utf8",
+      timeout: 45000,
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  ).trim();
 }
 
 export async function verifyBase() {
@@ -111,7 +116,7 @@ export function verify(cwd: string) {
     import {summarize} from './src/summary.ts';
     const values=['z','Z','a10','a2','é','é','A','a','_','0','😀','\uE000',''];
     const rows=values.map(file=>({file,status:'pending',minutes:1}));
-    assert.deepEqual(summarize(rows).pending,[...values].sort());
+    assert.deepEqual(summarize(rows).pending,[...values].sort((a, b) => a.localeCompare(b, "en")));
   `,
   ]);
   return results;
@@ -185,7 +190,7 @@ export function build(issue: Issue, model: Model, dir: string) {
 export function publish(result: ReturnType<typeof build>) {
   const { branch, sha, issue } = result;
   const gh = (...args: string[]) =>
-    execFileSync("gh", args, {
+    execFileSync(githubCLI, args, {
       cwd: root,
       encoding: "utf8",
       timeout: 45000,

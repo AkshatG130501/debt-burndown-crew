@@ -11,7 +11,7 @@
     "check:scaffold": "tsx scripts/check-scaffold.ts",
     "prepack": "npm run check:scaffold",
     "discover": "node --import tsx src/cli.ts",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --import tsx --experimental-test-module-mocks --test tests/*.test.ts",
     "fix": "node --import tsx src/fix.ts",
     "night": "node --import tsx src/night.ts",
     "fork:fix": "node --import tsx src/fork-cli.ts",
@@ -22,7 +22,8 @@
     "fork:intel": "node --import tsx src/intel-cli.ts",
     "fork:batch": "node --import tsx src/batch-cli.ts",
     "eval:agents": "node --import tsx src/eval-cli.ts",
-    "eval:fixtures": "node --import tsx src/fixture-eval-cli.ts"
+    "eval:fixtures": "node --import tsx src/fixture-eval-cli.ts",
+    "test:coverage": "c8 --all --include \"src/**/*.ts\" --include \"dashboard/**/*.js\" --include \"*.ts\" --include \"scripts/**/*.ts\" --reporter=text --reporter=lcov --reporter=json-summary npm test"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.5.0",
@@ -30,7 +31,10 @@
     "@future-agi/omega-sdk": "^1.5.0"
   },
   "devDependencies": {
+    "@types/jsdom": "30.0.0",
     "@types/node": "^22.15.21",
+    "c8": "12.0.0",
+    "jsdom": "29.1.1",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"
   }

@@ -1,3 +1,4 @@
+import { githubCLI } from "./executables.js";
 import { evidence, parseVerdict } from "./critic.js";
 import { Ledger } from "./ledger.js";
 import { reconcile } from "./recovery.js";
@@ -16,7 +17,7 @@ import type { Issue } from "./triage.js";
 import { git } from "./playground.js";
 
 function api(path: string, ...flags: string[]) {
-  const result = execFileSync("gh", ["api", path, ...flags], {
+  const result = execFileSync(githubCLI, ["api", path, ...flags], {
     encoding: "utf8",
     timeout: 45000,
   });
@@ -43,7 +44,7 @@ export function verifyReceipt(issue: Issue) {
   )
     throw Error("Unexpected commit or receipt");
   const show = (id: string) =>
-    execFileSync("git", ["show", id + ":" + issue.file], {
+    execFileSync("/usr/bin/git", ["show", id + ":" + issue.file], {
       cwd: root,
       encoding: "utf8",
     });

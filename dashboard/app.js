@@ -161,12 +161,12 @@ function draw() {
   renderFlow();
   if (view === "repository") renderRepository();
   if (view === "evaluation") renderLab();
-  if (view === "decisions") loadDecisions();
+  if (view === "decisions") void loadDecisions();
   const selected = $("filter").value;
   $("filter").innerHTML =
     '<option value="">All agents</option>' +
     [...new Set(data.events.map((e) => e.agent))]
-      .sort()
+      .sort((a, b) => a.localeCompare(b, "en"))
       .map((a) => `<option value="${esc(a)}">${esc(agentName(a))}</option>`)
       .join("");
   $("filter").value = selected;
@@ -193,7 +193,7 @@ $("close").onclick = () => dialog.close();
 document.querySelector("main").onclick = (ev) => {
   const action = ev.target.closest("[data-action]");
   if (action) {
-    sendControl(action);
+    void sendControl(action);
     return;
   }
   const task = ev.target.closest("[data-task]");
@@ -262,7 +262,7 @@ async function refresh() {
   }
 }
 $("refresh").onclick = refresh;
-refresh();
+void refresh();
 setInterval(refresh, 5000);
 
 function evidence(d) {

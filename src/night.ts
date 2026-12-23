@@ -1,5 +1,7 @@
 import {
   readFileSync,
+  readdirSync,
+  lstatSync,
   mkdirSync,
   writeFileSync,
   unlinkSync,
@@ -11,7 +13,12 @@ import { monitor } from "./monitor.js";
 const [, , id, config = "shift.json", startAt] = process.argv;
 if (!id || !/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(id))
   throw Error("Use npm run night -- <id> [config.json] [ISO timestamp]");
-const policy = parsePolicy(JSON.parse(readFileSync(config, "utf8")));
+const filename = readdirSync(".").find(
+  (name) => name === config && /^[\w-]+\.json$/.test(name),
+);
+if (!filename || !lstatSync(filename).isFile())
+  throw Error("Use a policy JSON file in the project directory");
+const policy = parsePolicy(JSON.parse(readFileSync(filename, "utf8")));
 const dir = join("runs", "night-" + id);
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 const lock = join(dir, "owner.pid");

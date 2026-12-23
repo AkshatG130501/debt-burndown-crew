@@ -23,7 +23,7 @@ const input =
   requested ??
   readdirSync(archive)
     .filter((n) => /^\d{13}\.json$/.test(n))
-    .sort()
+    .sort((a, b) => a.localeCompare(b, "en"))
     .at(-1);
 if (!input) throw Error("No saved decisions to replay");
 const raw = readFileSync(join(archive, input), "utf8"),
@@ -44,10 +44,10 @@ const cases = [...evaluate(), ...realistic.results];
 const report = {
   revision,
   at: new Date().toISOString(),
-  commit: execFileSync("git", ["rev-parse", "HEAD"], {
+  commit: execFileSync("/usr/bin/git", ["rev-parse", "HEAD"], {
     encoding: "utf8",
   }).trim(),
-  dirty: !!execFileSync("git", ["status", "--porcelain"], {
+  dirty: !!execFileSync("/usr/bin/git", ["status", "--porcelain"], {
     encoding: "utf8",
   }).trim(),
   input,

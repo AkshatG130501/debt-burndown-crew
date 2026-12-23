@@ -102,7 +102,7 @@ export function buildBrief(
 }
 export function contextBrief(root: string, issue: Issue) {
   return buildBrief(issue, inspectRepository(root, issue.file), (file) =>
-    execFileSync("git", ["show", revision + ":" + file], {
+    execFileSync("/usr/bin/git", ["show", revision + ":" + file], {
       cwd: root,
       encoding: "utf8",
       maxBuffer: 4_000_000,

@@ -280,3 +280,10 @@ The Evaluation Lab adds 16 scenarios using three real date-fns source fixtures a
 All fork entry points reuse successful baseline verification through `src/verification-cache.ts`. Cache identity covers the clean pinned checkout, tracked source and lockfiles, installed dependency bytes, Node binary/version/platform, verification implementation and controlled environment. Installed file hashes are reused only when inode, device, size, mode, modification and change timestamps match. Workspace links use the separately hashed tracked sources; transient node_modules/.vite and node_modules/.cache directories are excluded. The local cache trusts filesystem metadata and is not designed to defend against a malicious local process.
 
 Failed runs are never cached. A corrupt receipt or artifact causes a miss; changed inputs during verification stop the run. Cache hits restore the original test/coverage artifacts and save timing and provenance in `baseline/cache.json`. New candidate patches always execute the full type, core-suite, coverage and 77 behavior checks. Cache data lives under ignored `runs/fork-pilot/baseline-cache`; deleting that directory forces fresh baseline verification. No model call or task allowance changes are part of this milestone.
+
+
+## CI quality gate verification
+
+`npm run test:coverage` runs all offline tests and writes `coverage/lcov.info` for SonarQube. It includes unexecuted application, dashboard, CLI and scaffold files in the denominator. Integration tests simulate GitHub, SonarQube and Tirion responses in temporary directories; they never spend model allowance or publish changes. Dashboard tests exercise the DOM and real loopback HTTP routes. The quality gate retains its existing thresholds.
+
+Git uses `/usr/bin/git`; GitHub CLI uses `/opt/homebrew/bin/gh` on macOS and `/usr/bin/gh` on Linux. Tirion uses `~/.local/bin/tirion`. Verifier subprocesses resolve Node from the running Node installation and system directories, independent of the inherited PATH. Monitoring policy files must be plain JSON files in the project directory.

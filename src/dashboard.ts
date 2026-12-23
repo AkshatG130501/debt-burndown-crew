@@ -10,7 +10,7 @@ function diff(issue: Issue, sha: string) {
   if (diffs.has(key)) return diffs.get(key);
   try {
     const read = (ref: string) =>
-      execFileSync("git", ["show", ref + ":" + issue.file], {
+      execFileSync("/usr/bin/git", ["show", ref + ":" + issue.file], {
         cwd: "../date-fns",
         encoding: "utf8",
         timeout: 2500,
@@ -201,7 +201,7 @@ export function snapshot(root = "runs") {
     decisionRuns: names.includes("decisions")
       ? readdirSync(join(dir, "decisions"))
           .filter((n) => /^\d{13}\.json$/.test(n))
-          .sort()
+          .sort((a, b) => a.localeCompare(b, "en"))
           .reverse()
           .slice(0, 50)
           .map((n) => n.slice(0, -5))

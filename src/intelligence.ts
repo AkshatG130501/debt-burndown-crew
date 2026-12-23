@@ -52,18 +52,20 @@ export function impact(graph: Map<string, string[]>, file: string) {
   seen.delete(file);
   return {
     dependencies: graph.get(file) ?? [],
-    callers: [...new Set(reverse.get(file) ?? [])].sort(),
+    callers: [...new Set(reverse.get(file) ?? [])].sort((a, b) =>
+      a.localeCompare(b, "en"),
+    ),
     affected: seen.size,
     tests: [...seen]
       .filter((f) => /(?:^|\/|\.)(?:test|spec)\.tsx?$/.test(f))
-      .sort(),
+      .sort((a, b) => a.localeCompare(b, "en")),
   };
 }
 
 // Read only committed source blobs. Repository scripts and untracked files are never loaded.
 export function inspectRepository(root: string, target = parserFile) {
   const git = (args: string[], input?: string) =>
-    execFileSync("git", args, {
+    execFileSync("/usr/bin/git", args, {
       cwd: root,
       input,
       maxBuffer: 96 * 1024 * 1024,

@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 export const pilot = resolve("runs/fork-pilot");
+export const verificationPath = dirname(process.execPath) + ":/usr/bin:/bin";
 const env = {
-  PATH: process.env.PATH,
+  PATH: verificationPath,
   HOME: join(pilot, "env"),
   CI: "1",
   TZ: "UTC",
@@ -185,7 +186,7 @@ export function verifyCore(cwd: string, dir: string, end: number) {
         [row.name.slice(core.length), a.fullName, a.status].join("|"),
       ),
     )
-    .sort();
+    .sort((a: string, b: string) => a.localeCompare(b, "en"));
   const summary = JSON.parse(
     readFileSync(join(coverage, "coverage-summary.json"), "utf8"),
   );

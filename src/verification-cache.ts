@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pilot, verifyCore } from "./fork-verify.js";
+import { pilot, verifyCore, verificationPath } from "./fork-verify.js";
 import { revision } from "./fork-policy.js";
 
 type Result = ReturnType<typeof verifyCore>;
@@ -57,7 +57,9 @@ export function contentDigest(
     if (seen.has(path)) return;
     seen.add(path);
     if (stat.isDirectory()) {
-      for (const name of readdirSync(path).sort()) {
+      for (const name of readdirSync(path).sort((a, b) =>
+        a.localeCompare(b, "en"),
+      )) {
         // Vitest and package-manager transient caches are not executable inputs.
         if (
           path.endsWith("/node_modules") &&
@@ -104,7 +106,7 @@ export function contentDigest(
 }
 export function baselineIdentity(cwd: string, end: number) {
   const git = (...args: string[]) =>
-    execFileSync("git", args, {
+    execFileSync("/usr/bin/git", args, {
       cwd,
       encoding: "utf8",
       maxBuffer: 8_000_000,
@@ -114,7 +116,7 @@ export function baselineIdentity(cwd: string, end: number) {
     git("status", "--porcelain", "--untracked-files=all")
   )
     throw Error("Baseline cache requires the clean pinned revision");
-  const files = execFileSync("git", ["ls-files", "-z"], {
+  const files = execFileSync("/usr/bin/git", ["ls-files", "-z"], {
     cwd,
     encoding: "utf8",
   })
@@ -154,23 +156,11 @@ export function baselineIdentity(cwd: string, end: number) {
         end,
       ),
       dependencies: contentDigest(dependencyRoots, end, workspace, index),
-      node: contentDigest(
-        [
-          process.execPath,
-          execFileSync("node", ["-p", "process.execPath"], {
-            encoding: "utf8",
-            env: { PATH: process.env.PATH },
-            timeout: 5000,
-          }).trim(),
-        ],
-        end,
-        new Set(),
-        index,
-      ),
+      node: contentDigest([process.execPath], end, new Set(), index),
       runtime: process.versions,
       platform: process.platform,
       arch: process.arch,
-      path: process.env.PATH,
+      path: verificationPath,
       profile: contentDigest(
         [
           fileURLToPath(new URL("./fork-verify.ts", import.meta.url)),
@@ -223,7 +213,7 @@ function artifacts(dir: string) {
       stat = lstatSync(path);
     if (stat.isDirectory())
       readdirSync(path)
-        .sort()
+        .sort((a, b) => a.localeCompare(b, "en"))
         .forEach((name) => walk(join(relative, name)));
     else if (stat.isFile()) entries.push([relative, hash(readFileSync(path))]);
     else throw Error("Invalid cache artifact");

@@ -1,3 +1,4 @@
+import { tirionCLI } from "./executables.js";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ export function tirion(prompt: string, onUsage?: (line: string) => void) {
   const { HOME, PATH, TMPDIR, LANG } = process.env;
   try {
     const result = spawnSync(
-      "tirion",
+      tirionCLI,
       [
         "--ephemeral",
         "--no-subagents",
