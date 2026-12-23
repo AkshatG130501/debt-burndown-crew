@@ -61,7 +61,7 @@ export function impact(graph: Map<string, string[]>, file: string) {
 }
 
 // Read only committed source blobs. Repository scripts and untracked files are never loaded.
-export function inspectRepository(root: string) {
+export function inspectRepository(root: string, target = parserFile) {
   const git = (args: string[], input?: string) =>
     execFileSync("git", args, {
       cwd: root,
@@ -100,7 +100,7 @@ export function inspectRepository(root: string) {
       names.push(JSON.parse(code).name);
       continue;
     }
-    if (file === parserFile) source = code;
+    if (file === target) source = code;
     const deps: string[] = [];
     for (const ref of ts.preProcessFile(code, true, true).importedFiles) {
       if (!ref.fileName.startsWith(".")) continue;
@@ -113,7 +113,7 @@ export function inspectRepository(root: string) {
     graph.set(file, deps);
   }
   if (!source) throw Error("Target module missing");
-  const module = analyzeModule(parserFile, source);
+  const module = analyzeModule(target, source);
   const info = {
     repo: forkRepo,
     revision,
@@ -121,9 +121,9 @@ export function inspectRepository(root: string) {
     manager: files.includes("pnpm-lock.yaml") ? "pnpm" : "unknown",
     modules: sources.length,
     conventions: { imports, explicit, doubleQuotes, singleQuotes },
-    file: parserFile,
+    file: target,
     ...module,
-    ...impact(graph, parserFile),
+    ...impact(graph, target),
   };
   return { info, source };
 }

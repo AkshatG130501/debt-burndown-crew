@@ -119,6 +119,19 @@ export function verifyReplacement(
   return lines.join("\n");
 }
 
+export function assertApprovedPatch(
+  issue: Issue,
+  source: string,
+  updated: string,
+) {
+  const lines = updated.split("\n");
+  const replacement = (issue.members ?? [issue])
+    .map((i) => lines[i.line - 1]?.trim())
+    .join("\n");
+  if (!replacement || verifyReplacement(issue, source, replacement) !== updated)
+    throw Error("Candidate contains additional edits");
+}
+
 export const forkRepo = "AkshatG130501/date-fns";
 export const revision = "a9739fb3e5384a810e90d7376446f6d84ecc5029";
 export const forkUrl = "https://github.com/" + forkRepo + ".git";

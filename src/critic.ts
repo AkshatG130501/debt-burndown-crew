@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Issue } from "./triage.js";
 import type { Model } from "./tirion.js";
+import { validateBrief, type ContextBrief } from "./context-brief.js";
 import { revision } from "./fork-policy.js";
 
 type Results = {
@@ -14,7 +15,9 @@ export function evidence(
   before: string,
   after: string,
   results: Results,
+  context?: ContextBrief,
 ) {
+  if (context) validateBrief(context, issue, before);
   const { passed, pending, cases, scores } = results;
   if (
     !Number.isInteger(passed) ||
@@ -30,6 +33,7 @@ export function evidence(
     throw Error("Incomplete verification evidence");
   const facts = {
     revision,
+    ...(context ? { context } : {}),
     issue,
     before,
     after,

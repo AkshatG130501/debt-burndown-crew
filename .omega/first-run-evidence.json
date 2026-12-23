@@ -2,9 +2,25 @@
   "version": 1,
   "availableSecrets": [],
   "receipts": {
-    "workflowRun": false,
-    "evalResult": false,
-    "simulationResult": false,
+    "workflowRun": {
+      "status": "succeeded",
+      "ref": "workflow_run_51991253-c3ab-4bee-a965-3c89c26bdb4a",
+      "evidenceRefs": [
+        "runs/validation/main-push/workflow.json",
+        "trace_41956ad8-0d80-4f2b-9aba-0b0fd9cd8474"
+      ]
+    },
+    "evalResult": {
+      "status": "passed",
+      "ref": "runs/validation/main-push/eval.json"
+    },
+    "simulationResult": {
+      "status": "passed",
+      "ref": "simulation-night-shift-operator-rehearsal-session_254f376a-bdc0-4019-9bd0-5a4d2cb35439",
+      "evidenceRefs": [
+        "runs/validation/main-push/simulation.json"
+      ]
+    },
     "release": false
   },
   "notes": [

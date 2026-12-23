@@ -1,4 +1,4 @@
-import {replayPlan} from "./replay.js";
+import { replayPlan } from "./replay.js";
 import {
   existsSync,
   readFileSync,
@@ -9,6 +9,7 @@ import {
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { realisticEvaluation } from "./realistic-evaluation.js";
 import { evaluate } from "./evaluation.js";
 import { decide } from "./decisions.js";
 import { revision } from "./fork-policy.js";
@@ -28,7 +29,7 @@ if (!input) throw Error("No saved decisions to replay");
 const raw = readFileSync(join(archive, input), "utf8"),
   saved = JSON.parse(raw);
 if (saved.revision !== revision) throw Error("Snapshot revision mismatch");
-const replay=replayPlan(saved);
+const replay = replayPlan(saved);
 const previous = new Map(saved.rows.map((r: any) => [r.key, r]));
 const changed = replay.rows
   .filter((r) => (previous.get(r.key) as any)?.status !== r.status)
@@ -38,7 +39,8 @@ const changed = replay.rows
     before: (previous.get(r.key) as any).status,
     after: r.status,
   }));
-const cases = evaluate();
+const realistic = realisticEvaluation();
+const cases = [...evaluate(), ...realistic.results];
 const report = {
   revision,
   at: new Date().toISOString(),
@@ -56,9 +58,13 @@ const report = {
   total: saved.rows.length,
   changed,
   cases,
+  realistic,
   passed: cases.filter((c) => c.passed).length,
   calls: 0,
-  limitations:replay.mode==="captured"?"Replay uses captured task state, batch members and budgets. Live model quality is not evaluated.":"Legacy approximation reconstructs code-smell findings and draft references. Missing task state and live model quality are not evaluated.",
+  limitations:
+    replay.mode === "captured"
+      ? "Replay uses captured task state, batch members and budgets. Live model quality is not evaluated."
+      : "Legacy approximation reconstructs code-smell findings and draft references. Missing task state and live model quality are not evaluated.",
 };
 const out = join(dir, "intelligence");
 mkdirSync(out, { recursive: true });

@@ -55,7 +55,12 @@ export function verifyReceipt(issue: Issue) {
     // Reconcile legacy drafts only. A legacy approval cannot authorize a new PR.
     if (result.reviewDigest) throw Error("Review evidence changed");
   } else {
-    const facts = evidence(issue, before, after, result);
+    const context = result.contextDigest
+      ? JSON.parse(local(issue.key + "/context.json"))
+      : undefined;
+    if (context && context.digest !== result.contextDigest)
+      throw Error("Context evidence changed");
+    const facts = evidence(issue, before, after, result, context);
     if (
       result.reviewDigest !== facts.digest ||
       parseVerdict(saved, facts) !== result.rationale

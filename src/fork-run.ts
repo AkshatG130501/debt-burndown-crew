@@ -1,3 +1,5 @@
+import { contextBrief, briefPrompt } from "./context-brief.js";
+import { verifyBaseline } from "./verification-cache.js";
 import { batchLines, groupFindings } from "./batch.js";
 import { inspectRepository } from "./intelligence.js";
 import { Ledger, atomicJSON } from "./ledger.js";
@@ -17,6 +19,7 @@ import { git, isolated, once } from "./playground.js";
 import { evidence, parseVerdict, requestVerdict } from "./critic.js";
 import { tirion } from "./tirion.js";
 import {
+  assertApprovedPatch,
   cleanup,
   verifyReplacement,
   branchFor,
@@ -117,12 +120,7 @@ export function proposalLines(issue: Issue, source: string) {
     .join("\n");
 }
 export function approvedTree(issue: Issue, source: string, newSource: string) {
-  const replacement = proposalLines(issue, newSource);
-  if (
-    !replacement ||
-    verifyReplacement(issue, source, replacement) !== newSource
-  )
-    throw Error("Candidate contains additional edits");
+  assertApprovedPatch(issue, source, newSource);
 }
 function reserve(deadline: number, prompt: string, ledger: Ledger) {
   if (Date.now() + 120000 > deadline)
@@ -149,6 +147,13 @@ export function buildCandidate(
   const log = (agent: string, status: string, message: string) =>
     event(agent, status, message, issue.key);
   const model = (prompt: string) => reserve(end, prompt, ledger);
+  const brief = contextBrief(root, issue);
+  atomicJSON(join(path, "context.json"), brief);
+  log(
+    "intelligence",
+    "completed",
+    `${brief.callerCount} importing modules · ${brief.testCount} linked tests · context ${brief.digest.slice(0, 12)}`,
+  );
   return isolated(root, revision, (cwd) => {
     const file = join(cwd, issue.file);
     const source = readFileSync(file, "utf8");
@@ -163,15 +168,16 @@ export function buildCandidate(
     if (issue.members) batchLines(issue, source);
     const replacement = once(path, "line.txt", () =>
       model(
-        issue.members
-          ? "Qualify each global parseInt with Number.parseInt. Preserve all arguments and punctuation. Return exactly the four trimmed source lines in order, separated by newlines, without markdown or commentary.\n" +
+        briefPrompt(brief) +
+          (issue.members
+            ? "Qualify each global parseInt with Number.parseInt. Preserve all arguments and punctuation. Return exactly the four trimmed source lines in order, separated by newlines, without markdown or commentary.\n" +
               line
-          : "Fix TypeScript S7773 in this one line by using Number." +
+            : "Fix TypeScript S7773 in this one line by using Number." +
               rule.symbol +
               " instead of global " +
               rule.symbol +
               ". Preserve arguments, punctuation and formatting. Return exactly the one trimmed source line, no markdown or prose.\n" +
-              line,
+              line),
       ),
     );
     const updated = verifyReplacement(issue, source, replacement);
@@ -201,7 +207,7 @@ export function buildCandidate(
     );
     boundary();
     log("critic", "working", "Separate Tirion review");
-    const facts = evidence(issue, source, updated, after);
+    const facts = evidence(issue, source, updated, after, brief);
     const saved = once(path, "critic.txt", () => requestVerdict(facts, model));
     const rationale = parseVerdict(saved, facts);
     const verdict = "APPROVE";
@@ -235,6 +241,7 @@ export function buildCandidate(
       verdict,
       rationale,
       reviewDigest: facts.digest,
+      contextDigest: brief.digest,
     };
     atomicJSON(join(path, "verified.json"), result);
     ledger.record(issue, "verified", sha);
@@ -251,7 +258,9 @@ export async function run(ledger: Ledger) {
   const issues = await liveIssues();
   if (!issues.length) throw Error("No eligible issues");
   event("triager", "completed", issues.length + " matching private helpers");
-  const before = verifyCore(root, join(dir, "baseline"), end);
+  const before = verifyBaseline(root, join(dir, "baseline"), end, (message) =>
+    event("verifier", "cache", message),
+  );
   ensureBase();
   event(
     "verifier",

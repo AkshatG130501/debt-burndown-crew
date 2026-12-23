@@ -31,6 +31,7 @@ import {
   root,
 } from "./fork-run.js";
 import { checkAccount, existing, publish, recover } from "./fork-publish.js";
+import { verifyBaseline } from "./verification-cache.js";
 import { verifyCore } from "./fork-verify.js";
 import { fork } from "./scout.js";
 import { type Issue } from "./triage.js";
@@ -113,13 +114,28 @@ async function cycle(s: Shift) {
     shift: id,
     cycle: index + 1,
     mode: live ? "worker" : "preview",
-    replayVersion:1,
-    replayInput:{issues,open:[...open],occupied:[...occupied],cap,
-      states:Object.fromEntries(issues.map(i=>[i.key,{
-        claimed:claimed(i),verified:ready(i),proposal:existsSync(join(dir,i.key,"line.txt")),
-        failed:ledger.get(i)?.phase==="failed",draft:drafts.get(i.key),
-        pending:["line.txt.pending","critic.txt.pending"].some(name=>existsSync(join(dir,i.key,name)))
-      }]))},
+    replayVersion: 1,
+    replayInput: {
+      issues,
+      open: [...open],
+      occupied: [...occupied],
+      cap,
+      states: Object.fromEntries(
+        issues.map((i) => [
+          i.key,
+          {
+            claimed: claimed(i),
+            verified: ready(i),
+            proposal: existsSync(join(dir, i.key, "line.txt")),
+            failed: ledger.get(i)?.phase === "failed",
+            draft: drafts.get(i.key),
+            pending: ["line.txt.pending", "critic.txt.pending"].some((name) =>
+              existsSync(join(dir, i.key, name)),
+            ),
+          },
+        ]),
+      ),
+    },
     counts,
     calls,
     slots,
@@ -190,7 +206,12 @@ async function cycle(s: Shift) {
       build(issue) {
         if (!before) {
           event("verifier", "working", "Checking clean fork baseline");
-          before = verifyCore(root, join(work, "baseline"), end);
+          before = verifyBaseline(
+            root,
+            join(work, "baseline"),
+            end,
+            (message) => event("verifier", "cache", message),
+          );
           event(
             "verifier",
             "passed",

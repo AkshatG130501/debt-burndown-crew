@@ -260,10 +260,23 @@ The draft-enabled worker still requires a fresh monitor, the existing task and s
 
 ## Agent Evaluation Lab
 
-Run `npm run eval:agents` to replay the latest saved decision snapshot and execute 13 explicit policy scenarios without network access or model calls. Optionally pass a saved snapshot filename with `npm run eval:agents -- <timestamp>.json`. Open [Evaluation](http://127.0.0.1:4173/#evaluation) for the report.
+Run `npm run eval:agents` to replay the latest saved decision snapshot and execute 29 explicit policy and realistic mutation scenarios without network access or model calls. Optionally pass a saved snapshot filename with `npm run eval:agents -- <timestamp>.json`. Open [Evaluation](http://127.0.0.1:4173/#evaluation) for the report.
 
 The scenarios cover safe selection, file exclusions, coercion review, budget exhaustion, absent findings, draft reuse, uncertain model responses, verified-task recovery, atomic batching and structured Critic validation. Any scenario failure produces a nonzero exit code. Historical classification differences are descriptive comparisons with prior decisions, not labeled accuracy or false-positive measurements. The replay reconstructs code-smell findings from this fork's archived snapshots, freezes their budgets and draft references, and excludes runtime task state.
 
 Reports retain the input SHA-256, code commit, dirty-working-tree indicator and timestamp. Each run is archived under intelligence/evaluations. The dashboard shows the most recent report. Tests use simulated Critic responses. Live model patch quality, provider cost estimates and end-to-end task completion are outside this evaluation.
 
 New planning snapshots include versioned replay inputs with original batch members, monitor observations, occupied files and per-task state. The lab validates that their finding keys match the recorded decisions. Legacy snapshots are labeled as approximations. Legacy snapshots containing batches are rejected because their original execution inputs cannot be recovered reliably. The project test suite runs the evaluation scenarios and checks that a verified batch can replay with zero new model calls.
+
+
+## Context and verification milestone
+
+Each new fork candidate saves `context.json` beside its proposal and review. The Builder and Critic receive bounded function and surrounding-source excerpts, importing modules, linked test excerpts, observed conventions and explicit behavior invariants from the pinned Git revision. Source text is untrusted evidence. A local `Number` or `parseInt` binding blocks the supported cleanup. The context digest is bound to the review and revalidated before publication. Existing receipts retain their original review format. Context does not broaden the permitted edits.
+
+Run `npm run eval:fixtures` for the 29 scenarios without a local fork, archived run or network connection. Use `npm run eval:agents` to also replay a saved snapshot and refresh the dashboard.
+
+The Evaluation Lab adds 16 scenarios using three real date-fns source fixtures at the pinned revision, with upstream license attribution under `evaluations/`. Three valid patches and eight unsafe mutations exercise the production context and patch gates. Other scenarios cover changed test identities, behavior, coverage, coercion and review reuse. The report records fixture version and hash, expected and observed outcomes, and accepted valid/unsafe patch counts. Test results and Critic responses in these scenarios are simulated; the counts do not measure live model accuracy.
+
+All fork entry points reuse successful baseline verification through `src/verification-cache.ts`. Cache identity covers the clean pinned checkout, tracked source and lockfiles, installed dependency bytes, Node binary/version/platform, verification implementation and controlled environment. Installed file hashes are reused only when inode, device, size, mode, modification and change timestamps match. Workspace links use the separately hashed tracked sources; transient node_modules/.vite and node_modules/.cache directories are excluded. The local cache trusts filesystem metadata and is not designed to defend against a malicious local process.
+
+Failed runs are never cached. A corrupt receipt or artifact causes a miss; changed inputs during verification stop the run. Cache hits restore the original test/coverage artifacts and save timing and provenance in `baseline/cache.json`. New candidate patches always execute the full type, core-suite, coverage and 77 behavior checks. Cache data lives under ignored `runs/fork-pilot/baseline-cache`; deleting that directory forces fresh baseline verification. No model call or task allowance changes are part of this milestone.

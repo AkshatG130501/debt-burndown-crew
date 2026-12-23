@@ -12,6 +12,7 @@ import {
 import { batchLines, patchBatch, validBatch } from "./batch.js";
 import { revision } from "./fork-policy.js";
 import { isolated, git } from "./playground.js";
+import { verifyBaseline } from "./verification-cache.js";
 import { compare, install, verifyCore } from "./fork-verify.js";
 const ledger = new Ledger(dir);
 try {
@@ -36,7 +37,9 @@ try {
     "Verifying four parser findings together",
     issue.key,
   );
-  const before = verifyCore(root, join(path, "baseline"), end);
+  const before = verifyBaseline(root, join(path, "baseline"), end, (message) =>
+    event("verifier", "cache", message),
+  );
   const result = isolated(root, revision, (cwd) => {
     const file = join(cwd, issue.file);
     if (readFileSync(file, "utf8") !== intel.source)

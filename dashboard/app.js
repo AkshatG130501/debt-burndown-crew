@@ -584,13 +584,19 @@ function renderLab() {
         ["Findings replayed", r.total],
         ["Changed decisions", r.changed.length],
         ["Model calls", r.calls],
+        ...(r.realistic
+          ? [
+              ["Valid patches accepted", r.realistic.metrics.validAccepted],
+              ["Unsafe patches accepted", r.realistic.metrics.unsafeAccepted],
+            ]
+          : []),
       ]
         .map(
           ([k, v]) =>
             `<div class="stat"><b>${k}</b><strong>${num(v)}</strong></div>`,
         )
         .join("")}</div></article>
- <article><div class="row"><h2>Scenario results</h2></div>${r.cases.map((c) => `<div class="gate"><span>${esc(c.name)}</span><b class="${c.passed ? "pass" : "fail"}">${c.passed ? "Passed" : "Failed"}</b></div>`).join("")}</article>
+ <article><div class="row"><h2>Scenario results</h2></div>${r.realistic ? `<p class="explain">${esc(r.realistic.limitations)}<br>Fixture v${num(r.realistic.dataset.version)} · ${num(r.realistic.metrics.validPatches)} valid patches · ${num(r.realistic.metrics.unsafePatches)} unsafe patches</p>` : ""}${r.cases.map((c) => `<div class="gate"><span>${esc(c.name)}${c.expected ? `<small> · ${esc(c.category)} · expected ${esc(c.expected)}, observed ${esc(c.actual)}</small>` : ""}</span><b class="${c.passed ? "pass" : "fail"}">${c.passed ? "Passed" : "Failed"}</b></div>`).join("")}</article>
  <article><div class="row"><h2>Historical replay</h2></div><div class="explain">Input ${esc(r.input)} · SHA-256 ${esc(r.inputHash.slice(0, 16))}<br>Changes are comparisons with recorded decisions, not measured false positives. Scenario fixtures provide the explicit expected outcomes.</div>${Object.keys(
    r.counts,
  )
